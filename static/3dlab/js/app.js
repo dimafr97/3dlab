@@ -70,6 +70,16 @@ const ALLOWED_CHAT_INSTANCES = [
   "1689728312800686289"
 ];
 
+const DEMO_CHAT_INSTANCE = "5351278371705937473";
+
+const DEMO_ALLOWED_CARDS = new Set([
+  "doric_universal",
+  "molbert_universal",
+  "inset_1_universal",
+  "inset_4_universal",
+  "auditorium_1_location_1"
+]);
+
 window.TG_USER = null;
 window.TG_CHAT_INSTANCE = null;
 window.TG_INIT_DATA = "";
@@ -144,6 +154,30 @@ showLockScreen(
 );
 
   return false;
+}
+
+function isDemoUser() {
+  const tg = window.Telegram?.WebApp;
+  const unsafe = tg?.initDataUnsafe || null;
+
+  const chatInstance =
+    window.TG_CHAT_INSTANCE ||
+    unsafe?.chat_instance ||
+    null;
+
+  return chatInstance === DEMO_CHAT_INSTANCE;
+}
+
+function hasDemoCardAccess(card) {
+  if (!isDemoUser()) {
+    return true;
+  }
+
+  if (!card) {
+    return false;
+  }
+
+  return DEMO_ALLOWED_CARDS.has(String(card.ref || ""));
 }
 
 /* ============================================================
@@ -615,6 +649,12 @@ function handleNodeSelect(nodeId) {
 
 function openTreeCard(node) {
   const card = node.ref ? getCardById(node.ref) : null;
+
+    if (isDemoUser() && !hasDemoCardAccess(card)) {
+    showDemoAccessDenied(node);
+    return;
+  }
+  
 if (card?.viewerProfile === VIEWER_PROFILES.BASE) {
   viewer.openContentCard(card);
 }
@@ -672,7 +712,53 @@ if (card.viewerProfile === VIEWER_PROFILES.ARCH) {
 
   showPlaceholderScreen(node);
 }
+function showDemoAccessDenied(node) {
+  resetAllViewersToGallery();
 
+  setBrandVisible(false);
+  setBreadcrumbVisible(true);
+  setBreadcrumbSection(node?.title || "Доступ ограничен");
+
+  galleryEl.classList.remove("hidden");
+  viewerWrapperEl.classList.remove("visible");
+
+  galleryEl.innerHTML = `
+    <div style="
+      grid-column: 1 / -1;
+      min-height: 45vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px 18px;
+    ">
+      <div style="
+        max-width: 420px;
+        padding: 24px 20px;
+        border-radius: 18px;
+        background: rgba(255,255,255,0.045);
+        border: 1px solid rgba(255,255,255,0.08);
+      ">
+        <div style="
+          font-size: 18px;
+          font-weight: 700;
+          margin-bottom: 8px;
+        ">
+          Доступ ограничен
+        </div>
+
+        <div style="
+          font-size: 14px;
+          line-height: 1.45;
+          color: rgba(255,255,255,0.68);
+        ">
+          Эта модель доступна только в полной версии лаборатории.
+        </div>
+      </div>
+    </div>
+  `;
+}
+  
   function showPlaceholderScreen(node) {
   resetAllViewersToGallery();
 
