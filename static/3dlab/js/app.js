@@ -686,7 +686,15 @@ function handleNodeSelect(nodeId) {
 function openTreeCard(node) {
   const card = node.ref ? getCardById(node.ref) : null;
 
-    if (isDemoUser() && !hasDemoCardAccess(card)) {
+  // Сохраняем место, откуда открыли карточку,
+  // даже если карточка в демо-группе запрещена.
+  viewerGalleryContext = {
+    galleryNodeId: currentNode.id,
+    cards: getCurrentCardNodes().filter((item) => !isBaseCardNode(item)),
+    currentNodeId: node.id
+  };
+
+  if (isDemoUser() && !hasDemoCardAccess(card)) {
     showDemoAccessDenied(node);
     return;
   }
@@ -698,12 +706,6 @@ if (card?.viewerProfile === VIEWER_PROFILES.BASE) {
 if (card) {
   universalViewer.openCard(card);
 }
-
-viewerGalleryContext = {
-  galleryNodeId: currentNode.id,
-  cards: getCurrentCardNodes().filter((item) => !isBaseCardNode(item)),
-  currentNodeId: node.id
-};
 
   updateViewerNavPanel(node);
   // Во viewer breadcrumb-back больше не должен
