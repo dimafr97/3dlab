@@ -207,7 +207,13 @@ function hasDemoCardAccess(card) {
     return false;
   }
 
-  return DEMO_ALLOWED_CARDS.has(String(card.ref || ""));
+  const cardId = String(
+    card.id ||
+    card.ref ||
+    ""
+  );
+
+  return DEMO_ALLOWED_CARDS.has(cardId);
 }
 
 /* ============================================================
