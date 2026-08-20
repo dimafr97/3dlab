@@ -686,63 +686,95 @@ function handleNodeSelect(nodeId) {
 function openTreeCard(node) {
   const card = node.ref ? getCardById(node.ref) : null;
 
-  // Сохраняем место, откуда открыли карточку,
-  // даже если карточка в демо-группе запрещена.
+  // ============================================================
+  // СРАЗУ сохраняем место, откуда открыли карточку
+  // ============================================================
   viewerGalleryContext = {
     galleryNodeId: currentNode.id,
-    cards: getCurrentCardNodes().filter((item) => !isBaseCardNode(item)),
+    cards: getCurrentCardNodes().filter(
+      (item) => !isBaseCardNode(item)
+    ),
     currentNodeId: node.id
   };
 
+  // ============================================================
+  // Демо-доступ
+  // ============================================================
   if (isDemoUser() && !hasDemoCardAccess(card)) {
     showDemoAccessDenied(node);
     return;
   }
-  
-if (card?.viewerProfile === VIEWER_PROFILES.BASE) {
-  viewer.openContentCard(card);
-}
 
-if (card) {
-  universalViewer.openCard(card);
-}
-
+  // ============================================================
+  // Настраиваем навигацию viewer
+  // ============================================================
   updateViewerNavPanel(node);
-  // Во viewer breadcrumb-back больше не должен
-// работать как navStack-back
-if (breadcrumbBackBtn) {
-  breadcrumbBackBtn.onclick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    returnToViewerGallery();
-  };
-}
 
-  // Заглушка для будущих карточек без viewer / без ref
+  // ============================================================
+  // Кнопка "назад" из viewer → именно в исходную галерею
+  // ============================================================
+  if (breadcrumbBackBtn) {
+    breadcrumbBackBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      returnToViewerGallery();
+    };
+  }
+
+  // ============================================================
+  // Нет карточки
+  // ============================================================
   if (!card) {
     showPlaceholderScreen(node);
     return;
   }
 
-const isPureUniversalCard =
-  card.blocks &&
-  !card.legacyOpenRef &&
-  !card.legacyMeta;
+  // ============================================================
+  // BASE
+  // ============================================================
+  if (card?.viewerProfile === VIEWER_PROFILES.BASE) {
+    viewer.openContentCard(card);
+  }
 
-if (isPureUniversalCard) {
-  return;
-}
-  
-if (card.viewerProfile === VIEWER_PROFILES.ARCH) {
-  viewer.openModelById(card.legacyOpenRef || node.ref);
-  return;
-}
+  // ============================================================
+  // Universal viewer
+  // ============================================================
+  universalViewer.openCard(card);
 
+  // ============================================================
+  // Чистая universal-карточка
+  // ============================================================
+  const isPureUniversalCard =
+    card.blocks &&
+    !card.legacyOpenRef &&
+    !card.legacyMeta;
+
+  if (isPureUniversalCard) {
+    return;
+  }
+
+  // ============================================================
+  // ARCH
+  // ============================================================
+  if (card.viewerProfile === VIEWER_PROFILES.ARCH) {
+    viewer.openModelById(
+      card.legacyOpenRef || node.ref
+    );
+    return;
+  }
+
+  // ============================================================
+  // ROOMS
+  // ============================================================
   if (card.viewerProfile === VIEWER_PROFILES.ROOMS) {
     roomsViewer.openRoomById(node.ref);
     return;
   }
 
+  // ============================================================
+  // INSET
+  // ============================================================
   if (card.viewerProfile === VIEWER_PROFILES.INSET) {
     insetViewer.openById(node.ref);
     return;
