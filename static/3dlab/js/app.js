@@ -133,25 +133,55 @@ function showLockScreen(message) {
 
 // Проверяем, можно ли запускать приложение
 function checkAccess() {
-  // 1. Сайтный режим — главный и полностью сохраняется
+  // ==========================================
+  // 1. Обычный сайт
+  // ==========================================
   if (window.LAB_USER) {
     return true;
   }
 
-  // 2. Telegram fallback
+  // ==========================================
+  // 2. Telegram Mini App
+  // ==========================================
   const tg = window.Telegram?.WebApp;
-  const unsafe = tg?.initDataUnsafe || null;
-  const ci = window.TG_CHAT_INSTANCE || unsafe?.chat_instance || null;
 
-  if (tg && unsafe && ci && ALLOWED_CHAT_INSTANCES.includes(ci)) {
+  if (!tg) {
+    showLockScreen(
+      `Доступ только для участников группы.`
+    );
+
+    return false;
+  }
+
+  const unsafe = tg.initDataUnsafe || {};
+
+  const chatInstance =
+    window.TG_CHAT_INSTANCE ||
+    unsafe.chat_instance ||
+    null;
+
+  console.log("Access check chat_instance:", chatInstance);
+
+  // ==========================================
+  // 3. Разрешённые Telegram-группы
+  // ==========================================
+  if (chatInstance && ALLOWED_CHAT_INSTANCES.includes(chatInstance)) {
     return true;
   }
 
-showLockScreen(
-  `Доступ только для участников группы.<br><br>` +
-  `Войдите через <a href="https://apparchi.ru" style="color:#aaa">apparchi.ru</a> ` +
-  `или откройте модуль из закрытой Telegram-группы, где у вас есть доступ.`
-);
+  // ==========================================
+  // 4. Специальная демо-группа
+  // ==========================================
+  if (chatInstance === DEMO_CHAT_INSTANCE) {
+    return true;
+  }
+
+  // ==========================================
+  // 5. Всё остальное — закрываем
+  // ==========================================
+  showLockScreen(
+    `Доступ только для участников группы.`
+  );
 
   return false;
 }
