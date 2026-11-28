@@ -463,13 +463,16 @@ function startRoomLoading(meta) {
     : (meta.sourceId || meta.id),
 {
     onProgress: (percent) => {
+      if (mySeq !== roomLoadSeq) return;
       if (typeof percent === "number") {
         showLoading("Загрузка: " + percent.toFixed(0) + "%", percent);
       } else {
         showLoading("Загрузка…", null);
       }
     },
-    onStatus: (text) => setStatus(text)
+    onStatus: (text) => {
+      if (mySeq === roomLoadSeq) setStatus(text);
+    }
   })
     .then(({ root }) => {
       if (mySeq !== roomLoadSeq) return;

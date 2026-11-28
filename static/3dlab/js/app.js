@@ -443,6 +443,7 @@ onOpenNextTreeCard: () => openSiblingCard(1)
 });
 
 configureUniversalRenderer({
+  openFigureModel: viewer.openFigureModel,
   openArchModel: (modelItem, card) => {
   if (modelItem && typeof modelItem === "object") {
     viewer.openUniversalArch(modelItem, card);
@@ -703,6 +704,10 @@ function openTreeCard(node) {
   if (isDemoUser() && !hasDemoCardAccess(card)) {
     showDemoAccessDenied(node);
     return;
+  }
+
+  if (card?.viewerProfile === VIEWER_PROFILES.FIGURE || viewer.isFigureOpen()) {
+    resetAllViewersToGallery();
   }
 
   // ============================================================

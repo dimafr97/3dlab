@@ -100,8 +100,7 @@ case VIEWER_PROFILES.ROOMS: {
       break;
 
     case VIEWER_PROFILES.FIGURE:
-      // TODO:
-      // open figure renderer
+      rendererApi?.openFigureModel?.(items[0], card);
       break;
 
     default:
