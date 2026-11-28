@@ -20,6 +20,7 @@ import {
   setSectionEdgesAlpha
 } from "./threeViewer.js";
 import { loadModel } from "./models.js";
+import { isolateRangeDrag } from "./rangeInput.js";
 import { INSETS, getInsetMeta } from "./insetsModels.js";
 import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSchemeView } from "./scheme.js";
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
@@ -480,13 +481,7 @@ setSectionEdgesAlpha(cadAlpha);
 });
 // ✅ Важно: на телефоне не отдаём тач/drag дальше (в canvas), иначе первый drag не цепляется
 if (dom.insetOpacitySlider) {
-  const stop = (e) => e.stopPropagation();
-  const opt = { passive: true, capture: true };
-
-  dom.insetOpacitySlider.addEventListener("pointerdown", stop, opt);
-  dom.insetOpacitySlider.addEventListener("pointermove", stop, opt);
-  dom.insetOpacitySlider.addEventListener("touchstart", stop, opt);
-  dom.insetOpacitySlider.addEventListener("touchmove", stop, opt);
+  isolateRangeDrag(dom.insetOpacitySlider);
 }
 
 }

@@ -10,11 +10,13 @@ import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSch
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
 import { resolveAssetUrl } from "./assetUrl.js";
 import { createFigure } from "./figureViewer.js";
+import { initFigureControls } from "./figureControls.js";
 
 let dom = null;
 let currentModelId = null;
 let currentMeta = null;
 let activeFigure = null;
+let figureControls = null;
 let activeView = "3d"; // "3d" | "scheme" | "video"
 // ✅ если открыты "Врезки" — архитектурный viewer должен молчать
 function isInsetModeActive() {
@@ -29,6 +31,7 @@ let archLoadSeq = 0;
 
 export function initViewer(refs) {
   dom = { ...refs };
+  figureControls = initFigureControls();
 
   if (!dom.viewerToolbarEl) {
     dom.viewerToolbarEl = document.querySelector(".viewer-toolbar");
@@ -350,19 +353,21 @@ function openFigureModel(modelItem, card) {
   if (!figure) return;
 
   clearFigure();
-  activeFigure = { cardId: card.id, ...figure };
+  activeFigure = { cardId: card.id, figure };
   dom.modelLabelEl.textContent = card.title;
   hideGallery();
   showViewer();
   hideLoading();
   setStatus("");
   threeSetModel(figure.root);
+  figureControls?.show(figure);
 }
 
 function clearFigure() {
   if (!activeFigure) return;
-  activeFigure.root.removeFromParent();
-  activeFigure.dispose();
+  figureControls?.hide();
+  activeFigure.figure.root.removeFromParent();
+  activeFigure.figure.dispose();
   activeFigure = null;
 }
 
