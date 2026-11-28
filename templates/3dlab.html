@@ -1035,14 +1035,28 @@ body.inset-mode #insetOpacityRow {
   display: none !important;
 }
 
-/* Лёгкий стиль для range, чтобы выглядел аккуратно */
-#insetOpacitySlider {
+.viewer-range-row {
+  gap: 10px;
+}
+
+.viewer-range-row[hidden] {
+  display: none;
+}
+
+.viewer-range-label {
+  font-size: 12px;
+  opacity: .75;
+  min-width: 110px;
+}
+
+.viewer-range-input {
+  flex: 1;
   accent-color: #8888ff;
 }
 
-/* ✅ Чтобы range нормально "тянулся" в Telegram/iOS/Android */
-#insetOpacityRow,
-#insetOpacitySlider {
+/* Горизонтальный drag на сенсорных экранах */
+.viewer-range-row,
+.viewer-range-input {
   pointer-events: auto !important;
   touch-action: pan-x !important;   /* разрешаем горизонтальный drag */
   -webkit-user-select: none;
@@ -1128,9 +1142,17 @@ body.inset-mode #insetOpacityRow {
   <button class="btn nav-btn" id="backBtn" style="display:none">Галерея</button>
   <button class="btn nav-btn" id="nextBtn">Следующая</button>
 </div>
-        <div class="viewer-toolbar-row" id="insetOpacityRow" style="display:none; gap:10px; align-items:center;">
-  <div style="font-size:12px; opacity:.75; min-width:110px;">Прозрачность</div>
-  <input id="insetOpacitySlider" type="range" min="0" max="100" value="100" style="flex:1;">
+<div class="viewer-toolbar-row viewer-range-row" id="insetOpacityRow" style="display:none;">
+  <div class="viewer-range-label">Прозрачность</div>
+  <input class="viewer-range-input" id="insetOpacitySlider" type="range" min="0" max="100" value="100">
+</div>
+<div class="viewer-toolbar-row viewer-range-row" id="figureProportionsRow" hidden>
+  <div class="viewer-range-label">
+    <div>Исходное <span id="figureInitialRatio"></span></div>
+    <div>Текущее <output id="figureCurrentRatio" for="figureProportionsSlider"></output></div>
+  </div>
+  <input class="viewer-range-input" id="figureProportionsSlider" type="range" min="0" step="1"
+         aria-label="Соотношение диаметра к длине">
 </div>
       </div>
 
