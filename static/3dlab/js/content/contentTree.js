@@ -582,7 +582,14 @@ export const CONTENT_TREE = {
                   type: NODE_TYPES.CATEGORY,
                   title: "Тела вращения",
                   desc: "Цилиндр, конус и круглая пластина",
-                  children: []
+                  children: [
+                    {
+                      id: "composition_figures_cylinder",
+                      type: NODE_TYPES.CARD,
+                      title: "Цилиндр",
+                      ref: "figure_cylinder"
+                    }
+                  ]
                 }
               ]
             },

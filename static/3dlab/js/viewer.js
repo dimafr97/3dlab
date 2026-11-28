@@ -9,10 +9,12 @@ import { initThree, setModel as threeSetModel, clearModel as threeClearModel, re
 import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSchemeView } from "./scheme.js";
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
 import { resolveAssetUrl } from "./assetUrl.js";
+import { createFigure } from "./figureViewer.js";
 
 let dom = null;
 let currentModelId = null;
 let currentMeta = null;
+let activeFigure = null;
 let activeView = "3d"; // "3d" | "scheme" | "video"
 // ✅ если открыты "Врезки" — архитектурный viewer должен молчать
 function isInsetModeActive() {
@@ -116,6 +118,8 @@ requestAnimationFrame(() => {
 return {
   openModelById,
   openUniversalArch,
+  openFigureModel,
+  isFigureOpen: () => activeFigure !== null,
   openContentCard,
   showGallery,
   handleResize,
@@ -339,6 +343,29 @@ function openUniversalArch(modelItem, card) {
   startModelLoading(meta);
 }
 
+function openFigureModel(modelItem, card) {
+  if (activeFigure?.cardId === card.id) return;
+
+  const figure = createFigure(modelItem?.figureId);
+  if (!figure) return;
+
+  clearFigure();
+  activeFigure = { cardId: card.id, ...figure };
+  dom.modelLabelEl.textContent = card.title;
+  hideGallery();
+  showViewer();
+  hideLoading();
+  setStatus("");
+  threeSetModel(figure.root);
+}
+
+function clearFigure() {
+  if (!activeFigure) return;
+  activeFigure.root.removeFromParent();
+  activeFigure.dispose();
+  activeFigure = null;
+}
+
 function normalizeContentAssetUrl(url) {
   return resolveAssetUrl(url);
 }
@@ -422,13 +449,16 @@ setStatus("Загрузка: " + meta.name);
 
   loadModel(meta.modelItem || meta.id, {
     onProgress: (percent) => {
+      if (mySeq !== archLoadSeq) return;
       if (typeof percent === "number") {
         showLoading("Загрузка: " + percent.toFixed(0) + "%", percent);
       } else {
         showLoading("Загрузка…", null);
       }
     },
-    onStatus: (text) => setStatus(text)
+    onStatus: (text) => {
+      if (mySeq === archLoadSeq) setStatus(text);
+    }
   })
 .then(({ root }) => {
   if (mySeq !== archLoadSeq) return;     // ✅ устаревшая загрузка
@@ -556,6 +586,7 @@ function showGallery() {
   document.body.classList.remove("video-playing");
 
   threeClearModel();
+  clearFigure();
 
   currentModelId = null;
   currentMeta = null;

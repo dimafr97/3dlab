@@ -708,6 +708,7 @@ function setViewMode(mode) {
 }
 
 export function showGallery() {
+  insetLoadSeq += 1;
   const { galleryEl, viewerWrapperEl, statusEl } = dom;
 
   deactivateScheme();
@@ -830,8 +831,12 @@ function openInsetMeta(meta) {
       }
     : (meta.sourceId || meta.id),
 {
-    onProgress: (p) => setProgress(p),
-    onStatus: (s) => setStatus(s)
+    onProgress: (p) => {
+      if (mySeq === insetLoadSeq) setProgress(p);
+    },
+    onStatus: (s) => {
+      if (mySeq === insetLoadSeq) setStatus(s);
+    }
   })
     .then(({ root }) => {
       if (mySeq !== insetLoadSeq) return;

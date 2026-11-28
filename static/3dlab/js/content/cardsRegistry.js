@@ -1,8 +1,24 @@
 // js/content/cardsRegistry.js
 
 import { BLOCKS, SUBBLOCKS, CONTENT_TYPES } from "./contentTypes.js";
+import { VIEWER_PROFILES } from "./viewerProfiles.js";
 
 export const CARDS = {
+  figure_cylinder: {
+    id: "figure_cylinder",
+    title: "Цилиндр",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "cylinder" }]
+          }
+        }
+      }
+    }
+  },
   test_universal_card: {
     id: "test_universal_card",
     title: "Тест universal viewer",
