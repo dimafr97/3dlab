@@ -15,7 +15,7 @@ const FIGURES = {
     ratioDenominators: [6, 3, 2, 1.5, 1],
     initialDenominator: 2,
     ratioLabel: "Соотношение ширины основания к длине",
-    getDimensions: (width, length) => ({ width, height: width * 0.75, length }),
+    getDimensions: (width, length) => ({ width, height: width, length }),
     // The shared horizontal pose places local X vertically and local Z across the base.
     createGeometry: ({ width, height, length }) => new THREE.BoxGeometry(height, length, width)
   }
