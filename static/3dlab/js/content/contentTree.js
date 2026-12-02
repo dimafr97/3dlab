@@ -587,6 +587,12 @@ export const CONTENT_TREE = {
                       type: NODE_TYPES.CARD,
                       title: "Треугольная призма",
                       ref: "figure_triangular_prism"
+                    },
+                    {
+                      id: "composition_figures_hexagonal_prism",
+                      type: NODE_TYPES.CARD,
+                      title: "Шестигранная призма",
+                      ref: "figure_hexagonal_prism"
                     }
                   ]
                 },
