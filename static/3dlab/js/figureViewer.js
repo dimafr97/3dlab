@@ -1,5 +1,12 @@
 import * as THREE from "three";
 
+function extrudeBase(shape, length) {
+  // Center the extrusion and align its length with the mesh's local Y axis.
+  return new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false })
+    .translate(0, 0, -length / 2)
+    .rotateX(-Math.PI / 2);
+}
+
 const FIGURES = {
   cylinder: {
     length: 2,
@@ -33,10 +40,22 @@ const FIGURES = {
       triangle.lineTo(altitude / 3, -side / 2);
       triangle.closePath();
 
-      // Center the extrusion and align its length with the mesh's local Y axis.
-      return new THREE.ExtrudeGeometry(triangle, { depth: length, bevelEnabled: false })
-        .translate(0, 0, -length / 2)
-        .rotateX(-Math.PI / 2);
+      return extrudeBase(triangle, length);
+    }
+  },
+  hexagonalPrism: {
+    length: 2,
+    ratioDenominators: [6, 3, 2, 1.5, 1],
+    initialDenominator: 2,
+    ratioLabel: "Соотношение расстояния между противоположными вершинами основания к длине",
+    getDimensions: (vertexDistance, length) => ({ vertexDistance, length }),
+    createGeometry: ({ vertexDistance, length }) => {
+      const radius = vertexDistance / 2;
+      const vertices = Array.from({ length: 6 }, (_, index) => {
+        const angle = index * Math.PI / 3;
+        return new THREE.Vector2(radius * Math.sin(angle), radius * Math.cos(angle));
+      });
+      return extrudeBase(new THREE.Shape(vertices), length);
     }
   }
 };
