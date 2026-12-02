@@ -566,7 +566,14 @@ export const CONTENT_TREE = {
                   type: NODE_TYPES.CATEGORY,
                   title: "Прямоугольные тела",
                   desc: "Куб, параллелепипед, прямоугольная пластина и квадратная пластина",
-                  children: []
+                  children: [
+                    {
+                      id: "composition_figures_parallelepiped",
+                      type: NODE_TYPES.CARD,
+                      title: "Параллелепипед",
+                      ref: "figure_parallelepiped"
+                    }
+                  ]
                 },
 
                 {

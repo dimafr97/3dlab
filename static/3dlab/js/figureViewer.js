@@ -1,31 +1,47 @@
 import * as THREE from "three";
 
-const CYLINDER = {
-  length: 2,
-  ratioDenominators: [6, 3, 2, 1.5, 1],
-  initialDenominator: 2
+const FIGURES = {
+  cylinder: {
+    length: 2,
+    ratioDenominators: [6, 3, 2, 1.5, 1],
+    initialDenominator: 2,
+    ratioLabel: "Соотношение диаметра к длине",
+    getDimensions: (diameter, length) => ({ diameter, length }),
+    createGeometry: ({ diameter, length }) =>
+      new THREE.CylinderGeometry(diameter / 2, diameter / 2, length, 64)
+  },
+  parallelepiped: {
+    length: 2,
+    ratioDenominators: [6, 3, 2, 1.5, 1],
+    initialDenominator: 2,
+    ratioLabel: "Соотношение ширины основания к длине",
+    getDimensions: (width, length) => ({ width, height: width * 0.75, length }),
+    // The shared horizontal pose places local X vertically and local Z across the base.
+    createGeometry: ({ width, height, length }) => new THREE.BoxGeometry(height, length, width)
+  }
 };
 
 export function createFigure(figureId) {
-  if (figureId !== "cylinder") return null;
+  if (!Object.hasOwn(FIGURES, figureId)) return null;
 
-  const { length, ratioDenominators, initialDenominator } = CYLINDER;
+  const { length, ratioDenominators, initialDenominator, ratioLabel, getDimensions, createGeometry } =
+    FIGURES[figureId];
   const initialIndex = ratioDenominators.indexOf(initialDenominator);
-  const initialDiameter = length / initialDenominator;
-  let dimensions = { diameter: initialDiameter, length };
+  const initialBaseSize = length / initialDenominator;
+  let dimensions = getDimensions(initialBaseSize, length);
   let presetIndex = initialIndex;
 
-  const radius = initialDiameter / 2;
-  const geometry = new THREE.CylinderGeometry(radius, radius, length, 64);
+  const geometry = createGeometry(dimensions);
   const material = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.8 });
   const root = new THREE.Mesh(geometry, material);
 
-  // Keep the cylinder horizontal and show one end from the initial camera angle.
+  // The mesh's local Y axis is its length. Tilt it horizontally so one end is visible.
   root.rotation.set(0, -Math.PI / 8, -Math.PI / 2);
 
   return {
     root,
     ratioDenominators,
+    ratioLabel,
     initialIndex,
     get presetIndex() {
       return presetIndex;
@@ -37,10 +53,10 @@ export function createFigure(figureId) {
       const denominator = ratioDenominators[index];
       if (!Number.isFinite(denominator) || denominator <= 0) return;
 
-      const diameter = length / denominator;
-      const radialScale = diameter / initialDiameter;
-      root.scale.set(radialScale, 1, radialScale);
-      dimensions = { diameter, length };
+      const baseSize = length / denominator;
+      const baseScale = baseSize / initialBaseSize;
+      root.scale.set(baseScale, 1, baseScale);
+      dimensions = getDimensions(baseSize, length);
       presetIndex = index;
     },
     dispose() {

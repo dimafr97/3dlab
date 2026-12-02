@@ -29,6 +29,7 @@ export function initFigureControls() {
   return {
     show(nextFigure) {
       figure = nextFigure;
+      slider.setAttribute("aria-label", figure.ratioLabel);
       slider.max = figure.ratioDenominators.length - 1;
       slider.value = figure.presetIndex;
       initialRatio.textContent = formatRatio(figure.ratioDenominators[figure.initialIndex]);
