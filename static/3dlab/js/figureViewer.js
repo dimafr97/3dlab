@@ -18,6 +18,26 @@ const FIGURES = {
     getDimensions: (width, length) => ({ width, height: width, length }),
     // The shared horizontal pose places local X vertically and local Z across the base.
     createGeometry: ({ width, height, length }) => new THREE.BoxGeometry(height, length, width)
+  },
+  triangularPrism: {
+    length: 2,
+    ratioDenominators: [6, 3, 2, 1.5, 1],
+    initialDenominator: 2,
+    ratioLabel: "Соотношение стороны основания к длине",
+    getDimensions: (side, length) => ({ side, length }),
+    createGeometry: ({ side, length }) => {
+      const altitude = side * Math.sqrt(3) / 2;
+      const triangle = new THREE.Shape();
+      triangle.moveTo(-2 * altitude / 3, 0);
+      triangle.lineTo(altitude / 3, side / 2);
+      triangle.lineTo(altitude / 3, -side / 2);
+      triangle.closePath();
+
+      // Center the extrusion and align its length with the mesh's local Y axis.
+      return new THREE.ExtrudeGeometry(triangle, { depth: length, bevelEnabled: false })
+        .translate(0, 0, -length / 2)
+        .rotateX(-Math.PI / 2);
+    }
   }
 };
 

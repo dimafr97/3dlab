@@ -581,7 +581,14 @@ export const CONTENT_TREE = {
                   type: NODE_TYPES.CATEGORY,
                   title: "Остроугольные тела",
                   desc: "Треугольная призма, пирамида, шестигранник, треугольная пластина и шестигранная пластина",
-                  children: []
+                  children: [
+                    {
+                      id: "composition_figures_triangular_prism",
+                      type: NODE_TYPES.CARD,
+                      title: "Треугольная призма",
+                      ref: "figure_triangular_prism"
+                    }
+                  ]
                 },
 
                 {
