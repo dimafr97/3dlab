@@ -572,6 +572,12 @@ export const CONTENT_TREE = {
                       type: NODE_TYPES.CARD,
                       title: "Параллелепипед",
                       ref: "figure_parallelepiped"
+                    },
+                    {
+                      id: "composition_figures_rectangular_plate",
+                      type: NODE_TYPES.CARD,
+                      title: "Прямоугольная пластина",
+                      ref: "figure_rectangular_plate"
                     }
                   ]
                 },

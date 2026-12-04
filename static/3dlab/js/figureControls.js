@@ -1,7 +1,7 @@
 import { isolateRangeDrag } from "./rangeInput.js";
 
-function formatRatio(denominator) {
-  return `1:${String(denominator).replace(".", ",")}`;
+function formatRatio(figure, index) {
+  return figure.ratioLabels?.[index] ?? `1:${String(figure.ratioDenominators[index]).replace(".", ",")}`;
 }
 
 export function initFigureControls() {
@@ -14,7 +14,7 @@ export function initFigureControls() {
   let figure = null;
 
   function updateCurrentRatio() {
-    const ratio = formatRatio(figure.ratioDenominators[figure.presetIndex]);
+    const ratio = formatRatio(figure, figure.presetIndex);
     currentRatio.value = ratio;
     slider.setAttribute("aria-valuetext", ratio);
   }
@@ -32,7 +32,7 @@ export function initFigureControls() {
       slider.setAttribute("aria-label", figure.ratioLabel);
       slider.max = figure.ratioDenominators.length - 1;
       slider.value = figure.presetIndex;
-      initialRatio.textContent = formatRatio(figure.ratioDenominators[figure.initialIndex]);
+      initialRatio.textContent = formatRatio(figure, figure.initialIndex);
       updateCurrentRatio();
       row.hidden = false;
     },

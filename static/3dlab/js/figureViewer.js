@@ -57,17 +57,32 @@ const FIGURES = {
       });
       return extrudeBase(new THREE.Shape(vertices), length);
     }
+  },
+  rectangularPlate: {
+    length: 2,
+    referenceSize: 1,
+    ratioDenominators: [4, 2, 4 / 3],
+    ratioLabels: ["1:4", "1:2", "3:4"],
+    initialDenominator: 2,
+    ratioLabel: "Соотношение глубины торца к его высоте",
+    yaw: Math.PI / 8,
+    getDimensions: (depth, length, height) => ({ depth, length, height }),
+    createGeometry: ({ depth, length, height }) => new THREE.BoxGeometry(height, length, depth),
+    scaleBase: (scale, factor) => scale.set(1, 1, factor)
   }
 };
 
 export function createFigure(figureId) {
   if (!Object.hasOwn(FIGURES, figureId)) return null;
 
-  const { length, ratioDenominators, initialDenominator, ratioLabel, getDimensions, createGeometry } =
-    FIGURES[figureId];
+  const {
+    length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel,
+    getDimensions, createGeometry, yaw = -Math.PI / 8,
+    scaleBase = (scale, factor) => scale.set(factor, 1, factor)
+  } = FIGURES[figureId];
   const initialIndex = ratioDenominators.indexOf(initialDenominator);
-  const initialBaseSize = length / initialDenominator;
-  let dimensions = getDimensions(initialBaseSize, length);
+  const initialBaseSize = referenceSize / initialDenominator;
+  let dimensions = getDimensions(initialBaseSize, length, referenceSize);
   let presetIndex = initialIndex;
 
   const geometry = createGeometry(dimensions);
@@ -75,11 +90,12 @@ export function createFigure(figureId) {
   const root = new THREE.Mesh(geometry, material);
 
   // The mesh's local Y axis is its length. Tilt it horizontally so one end is visible.
-  root.rotation.set(0, -Math.PI / 8, -Math.PI / 2);
+  root.rotation.set(0, yaw, -Math.PI / 2);
 
   return {
     root,
     ratioDenominators,
+    ratioLabels,
     ratioLabel,
     initialIndex,
     get presetIndex() {
@@ -92,10 +108,10 @@ export function createFigure(figureId) {
       const denominator = ratioDenominators[index];
       if (!Number.isFinite(denominator) || denominator <= 0) return;
 
-      const baseSize = length / denominator;
+      const baseSize = referenceSize / denominator;
       const baseScale = baseSize / initialBaseSize;
-      root.scale.set(baseScale, 1, baseScale);
-      dimensions = getDimensions(baseSize, length);
+      scaleBase(root.scale, baseScale);
+      dimensions = getDimensions(baseSize, length, referenceSize);
       presetIndex = index;
     },
     dispose() {
