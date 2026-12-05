@@ -109,6 +109,21 @@ export function createFigure(figureId) {
     get dimensions() {
       return dimensions;
     },
+    get opacity() {
+      return material.opacity;
+    },
+    setOpacity(value) {
+      if (!Number.isFinite(value)) return;
+
+      const opacity = THREE.MathUtils.clamp(value, 0, 1);
+      const transparent = opacity < 1;
+      material.opacity = opacity;
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        material.depthWrite = !transparent;
+        material.needsUpdate = true;
+      }
+    },
     setPreset(index) {
       const denominator = ratioDenominators[index];
       if (!Number.isFinite(denominator) || denominator <= 0) return;
