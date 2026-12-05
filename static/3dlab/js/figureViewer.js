@@ -86,7 +86,12 @@ export function createFigure(figureId) {
   let presetIndex = initialIndex;
 
   const geometry = createGeometry(dimensions);
-  const material = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.8 });
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 0,
+    roughness: 1,
+    side: THREE.DoubleSide
+  });
   const root = new THREE.Mesh(geometry, material);
 
   // The mesh's local Y axis is its length. Tilt it horizontally so one end is visible.

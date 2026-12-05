@@ -16,6 +16,7 @@ let currentModel = null;
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
 let sceneLights = [];
+let defaultSceneLighting = [];
 let roomsMaterialRestore = [];
 let roomCollisionBoxes = [];
 let roomTexturesDir = "";
@@ -1190,51 +1191,20 @@ function setupLights() {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x0a0a0a, 0.07);
   scene.add(hemi);
   sceneLights.push(hemi);
+
+  defaultSceneLighting = sceneLights.map((light) => ({
+    light,
+    color: light.color.clone(),
+    intensity: light.intensity
+  }));
 }
 
-export function setInsetNeutralLighting(enabled) {
-  if (!scene) return;
-
-  const k = 0.5; // общий коэффициент яркости для врезок
-
-  scene.traverse((obj) => {
-    if (!obj.isLight) return;
-
-    if (enabled) {
-      obj.color.set(0xffffff);
-
-      if (obj.intensity === 1.85) obj.intensity = 1.85 * k; // key
-      else if (obj.intensity === 0.35) obj.intensity = 0.35 * k; // fill
-      else if (obj.intensity === 0.5) obj.intensity = 0.5 * k; // rim
-      else if (obj.intensity === 0.1) obj.intensity = 0.1 * k; // coldRim
-      else if (obj.intensity === 0.04) obj.intensity = 0.04 * k; // ambient
-      else if (obj.intensity === 0.07) obj.intensity = 0.07 * k; // hemisphere
-    } else {
-      // возвращаем исходные значения
-      if (obj.intensity === 1.85 * k) {
-        obj.color.set(0xffc4a0);
-        obj.intensity = 1.85;
-      }
-      else if (obj.intensity === 0.35 * k) {
-        obj.color.set(0xcad8ff);
-        obj.intensity = 0.35;
-      }
-      else if (obj.intensity === 0.5 * k) {
-        obj.color.set(0xffffff);
-        obj.intensity = 0.5;
-      }
-      else if (obj.intensity === 0.1 * k) {
-        obj.color.set(0xd8e4ff);
-        obj.intensity = 0.1;
-      }
-      else if (obj.intensity === 0.04 * k) {
-        obj.intensity = 0.04;
-      }
-      else if (obj.intensity === 0.07 * k) {
-        obj.intensity = 0.07;
-      }
-    }
-  });
+export function setNeutralLighting(enabled) {
+  for (const { light, color, intensity } of defaultSceneLighting) {
+    if (enabled) light.color.set(0xffffff);
+    else light.color.copy(color);
+    light.intensity = enabled ? intensity * 0.5 : intensity;
+  }
 }
 
 function clearRoomsMaterialOverrides() {

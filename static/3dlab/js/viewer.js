@@ -5,7 +5,13 @@
 // Video.js сам управляет: карточки <-> режим плеера + панель в тулбаре
 
 import { MODELS, loadModel, getModelMeta } from "./models.js";
-import { initThree, setModel as threeSetModel, clearModel as threeClearModel, resize as threeResize } from "./threeViewer.js";
+import {
+  initThree,
+  setModel as threeSetModel,
+  clearModel as threeClearModel,
+  resize as threeResize,
+  setNeutralLighting
+} from "./threeViewer.js";
 import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSchemeView } from "./scheme.js";
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
 import { resolveAssetUrl } from "./assetUrl.js";
@@ -359,12 +365,14 @@ function openFigureModel(modelItem, card) {
   showViewer();
   hideLoading();
   setStatus("");
+  setNeutralLighting(true);
   threeSetModel(figure.root);
   figureControls?.show(figure);
 }
 
 function clearFigure() {
   if (!activeFigure) return;
+  setNeutralLighting(false);
   figureControls?.hide();
   activeFigure.figure.root.removeFromParent();
   activeFigure.figure.dispose();
