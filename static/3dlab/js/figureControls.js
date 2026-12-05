@@ -11,6 +11,8 @@ export function initFigureControls() {
   const slider = row.querySelector("input");
   const initialRatio = document.getElementById("figureInitialRatio");
   const currentRatio = document.getElementById("figureCurrentRatio");
+  const opacityRow = document.getElementById("figureOpacityRow");
+  const opacitySlider = opacityRow?.querySelector("input");
   let figure = null;
 
   function updateCurrentRatio() {
@@ -26,6 +28,13 @@ export function initFigureControls() {
     updateCurrentRatio();
   });
 
+  if (opacitySlider) {
+    isolateRangeDrag(opacitySlider);
+    opacitySlider.addEventListener("input", () => {
+      figure?.setOpacity(opacitySlider.valueAsNumber / 100);
+    });
+  }
+
   return {
     show(nextFigure) {
       figure = nextFigure;
@@ -35,9 +44,14 @@ export function initFigureControls() {
       initialRatio.textContent = formatRatio(figure, figure.initialIndex);
       updateCurrentRatio();
       row.hidden = false;
+      if (opacitySlider) {
+        opacitySlider.value = figure.opacity * 100;
+        opacityRow.hidden = false;
+      }
     },
     hide() {
       row.hidden = true;
+      if (opacityRow) opacityRow.hidden = true;
       figure = null;
     }
   };
