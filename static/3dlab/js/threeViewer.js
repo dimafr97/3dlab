@@ -7,12 +7,14 @@ import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { cachedFetch } from "./cache/cachedFetch.js";
 import { resolveAssetUrl } from "./assetUrl.js";
+import { createOutlinePass, OUTLINE_MASK_GLSL } from "./outlinePass.js";
 
 let scene = null;
 let camera = null;
 let renderer = null;
 
 let currentModel = null;
+let figureOutline = null;
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
 let sceneLights = [];
@@ -155,6 +157,7 @@ renderer.setAnimationLoop(() => {
     renderWithInsetBlend();  // ✅ всегда через композит, даже при 0 и 1
   } else {
     renderer.render(scene, camera);
+    figureOutline?.render(renderer, scene, camera);
   }
 
 // ✅ CAD поверх финального кадра (НЕ очищаем экран повторно)
@@ -170,13 +173,14 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 });
 }
 
-export function setModel(root) {
+export function setModel(root, { outline = false } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
 
   currentModel = root;
   scene.add(currentModel);
+  setFigureOutline(outline);
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;
@@ -190,11 +194,21 @@ export function setModel(root) {
   }
 }
 
+function setFigureOutline(enabled) {
+  if (enabled) {
+    figureOutline ??= createOutlinePass();
+  } else {
+    figureOutline?.dispose();
+    figureOutline = null;
+  }
+}
+
 export function clearModel(options = {}) {
   const { keepInsetPipeline = false } = options;
 
   if (!scene) return;
 
+  setFigureOutline(false);
   if (currentModel) {
     scene.remove(currentModel);
     currentModel = null;
@@ -921,27 +935,8 @@ uniform sampler2D t10;
 uniform sampler2D t01;
 uniform sampler2D t11;
 uniform sampler2D tSE;
-uniform sampler2D tN;
-uniform sampler2D tDepth;
-uniform vec2 uTexel;
+${OUTLINE_MASK_GLSL}
 uniform float uOutlineOn;
-uniform float uDepthK;
-uniform float uNormK;
-float edgeDepth(vec2 uv) {
-  float d = texture2D(tDepth, uv).r;
-  float dR = texture2D(tDepth, uv + vec2(uTexel.x, 0.0)).r;
-  float dU = texture2D(tDepth, uv + vec2(0.0, uTexel.y)).r;
-  return max(abs(d - dR), abs(d - dU));
-}
-
-float edgeNormal(vec2 uv) {
-  vec3 n  = texture2D(tN, uv).xyz * 2.0 - 1.0;
-  vec3 nR = texture2D(tN, uv + vec2(uTexel.x, 0.0)).xyz * 2.0 - 1.0;
-  vec3 nU = texture2D(tN, uv + vec2(0.0, uTexel.y)).xyz * 2.0 - 1.0;
-  float a = max(length(n - nR), length(n - nU));
-  return a;
-}
-
 uniform float uBodyMix;
 uniform float uSecMix;
 
@@ -972,17 +967,7 @@ void main() {
   col = mix(col, secEdge.rgb, clamp(secEdge.a, 0.0, 1.0));
 
 if (uOutlineOn > 0.5) {
-  float ed = edgeDepth(vUv) * uDepthK;
-  float en = edgeNormal(vUv) * uNormK;
-
-  // пороги подбираем мягко (без резких скачков)
-  float e = max(
-    smoothstep(0.002, 0.01, ed),
-    smoothstep(0.10, 0.35, en)
-  );
-
-  // белая линия
-  col = mix(col, vec3(1.0), e);
+  col = mix(col, vec3(1.0), outlineMask(vUv));
 }
 
 gl_FragColor = vec4(toSRGB(col), outC.a);

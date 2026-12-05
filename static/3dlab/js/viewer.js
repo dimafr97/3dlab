@@ -366,7 +366,7 @@ function openFigureModel(modelItem, card) {
   hideLoading();
   setStatus("");
   setNeutralLighting(true);
-  threeSetModel(figure.root);
+  threeSetModel(figure.root, { outline: true });
   figureControls?.show(figure);
 }
 
