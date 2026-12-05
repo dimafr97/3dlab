@@ -14,7 +14,7 @@ import {
   setOutlineEnabled,
   setOutlineStyle,
   setCadAlpha,
-  setInsetNeutralLighting,
+  setNeutralLighting,
   setSectionEdgesOverlay,
   clearSectionEdgesOverlay,
   setSectionEdgesAlpha
@@ -143,7 +143,7 @@ function enterInsetMode() {
   document.body.classList.add("inset-mode");
 
   setInsetBlendEnabled(true);
-  setInsetNeutralLighting(true);
+  setNeutralLighting(true);
     // Контуры только во Врезках
   setOutlineEnabled(true);
   setOutlineStyle({ thicknessPx: 2.0, edgesAngle: 60 });
@@ -168,7 +168,7 @@ function exitInsetMode() {
   setInsetSectionBlendState(0.5, []);
   setOutlineExcludedMaterials([]);
   setInsetBlendEnabled(false);
-  setInsetNeutralLighting(false);
+  setNeutralLighting(false);
 
   clearCadOverlay();
   clearSectionEdgesOverlay();
