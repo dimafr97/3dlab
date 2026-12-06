@@ -26,14 +26,58 @@ float outlineMask(vec2 uv) {
 }
 `;
 
-export function createOutlinePass() {
+function createHiddenEdges(figure, depthTexture, resolution) {
+  // Keep the cylinder's rims and omit the shallow seams between its segments.
+  const geometry = new THREE.EdgesGeometry(figure.geometry, 15);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      tDepth: { value: depthTexture },
+      uResolution: { value: resolution },
+      uOpacity: { value: 0 }
+    },
+    vertexShader: `
+      void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D tDepth;
+      uniform vec2 uResolution;
+      uniform float uOpacity;
+
+      void main() {
+        vec2 uv = gl_FragCoord.xy / uResolution;
+        vec2 dx = vec2(1.0 / uResolution.x, 0.0);
+        vec2 dy = vec2(0.0, 1.0 / uResolution.y);
+        // Check adjacent samples too: a line and a filled face can cover different pixels.
+        float depth = texture2D(tDepth, uv).r;
+        depth = max(depth, texture2D(tDepth, uv + dx).r);
+        depth = max(depth, texture2D(tDepth, uv - dx).r);
+        depth = max(depth, texture2D(tDepth, uv + dy).r);
+        depth = max(depth, texture2D(tDepth, uv - dy).r);
+        if (gl_FragCoord.z <= depth + 2.0 / 65535.0) discard;
+        gl_FragColor = vec4(vec3(1.0), uOpacity);
+      }
+    `,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const lines = new THREE.LineSegments(geometry, material);
+  lines.matrixAutoUpdate = false;
+  lines.renderOrder = -1;
+  return lines;
+}
+
+export function createOutlinePass(figure) {
   const size = new THREE.Vector2();
   const normals = new THREE.MeshNormalMaterial();
   const target = new THREE.WebGLRenderTarget(1, 1, {
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedShortType)
   });
   const overlay = new THREE.Scene();
-  const overlayCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let hiddenEdges = null;
   const geometry = new THREE.PlaneGeometry(2, 2);
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -71,6 +115,7 @@ export function createOutlinePass() {
       renderer.getDrawingBufferSize(size);
       const width = Math.max(1, size.x);
       const height = Math.max(1, size.y);
+      size.set(width, height);
       target.setSize(width, height);
       material.uniforms.uTexel.value.set(2 / width, 2 / height);
 
@@ -83,9 +128,21 @@ export function createOutlinePass() {
         scene.overrideMaterial = normals;
         renderer.render(scene, camera);
 
+        const hiddenEdgeOpacity = 1 - figure.material.opacity;
+        if (hiddenEdgeOpacity > 0) {
+          if (!hiddenEdges) {
+            hiddenEdges = createHiddenEdges(figure, target.depthTexture, size);
+            overlay.add(hiddenEdges);
+          }
+          hiddenEdges.matrix.copy(figure.matrixWorld);
+          hiddenEdges.matrixWorldNeedsUpdate = true;
+          hiddenEdges.material.uniforms.uOpacity.value = hiddenEdgeOpacity;
+        }
+        if (hiddenEdges) hiddenEdges.visible = hiddenEdgeOpacity > 0;
+
         renderer.setRenderTarget(previousTarget);
         renderer.autoClear = false;
-        renderer.render(overlay, overlayCamera);
+        renderer.render(overlay, camera);
       } finally {
         scene.overrideMaterial = previousOverride;
         renderer.setRenderTarget(previousTarget);
@@ -97,6 +154,8 @@ export function createOutlinePass() {
       normals.dispose();
       geometry.dispose();
       material.dispose();
+      hiddenEdges?.geometry.dispose();
+      hiddenEdges?.material.dispose();
     }
   };
 }
