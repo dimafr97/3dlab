@@ -180,7 +180,7 @@ export function setModel(root, { outline = false } = {}) {
 
   currentModel = root;
   scene.add(currentModel);
-  setFigureOutline(outline);
+  setFigureOutline(outline ? root : null);
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;
@@ -194,13 +194,9 @@ export function setModel(root, { outline = false } = {}) {
   }
 }
 
-function setFigureOutline(enabled) {
-  if (enabled) {
-    figureOutline ??= createOutlinePass();
-  } else {
-    figureOutline?.dispose();
-    figureOutline = null;
-  }
+function setFigureOutline(figure) {
+  figureOutline?.dispose();
+  figureOutline = figure ? createOutlinePass(figure) : null;
 }
 
 export function clearModel(options = {}) {
@@ -208,7 +204,7 @@ export function clearModel(options = {}) {
 
   if (!scene) return;
 
-  setFigureOutline(false);
+  setFigureOutline(null);
   if (currentModel) {
     scene.remove(currentModel);
     currentModel = null;
