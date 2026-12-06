@@ -76,11 +76,11 @@ function createHiddenEdges(figure, depthTexture, resolution) {
 function createConstructionLines(specs) {
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
-  specs.forEach(({ color, positions }, index) => {
+  specs.forEach(({ color, positions, width = 1 }, index) => {
     const geometry = new LineSegmentsGeometry().setPositions(positions);
     const material = new LineMaterial({
       color,
-      linewidth: 1,
+      linewidth: width,
       transparent: true,
       depthTest: false,
       depthWrite: false,
