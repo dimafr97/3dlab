@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { cylinderConstruction } from "./cylinderConstruction.js";
 
 function extrudeBase(shape, length) {
   // Center the extrusion and align its length with the mesh's local Y axis.
@@ -14,6 +15,7 @@ const FIGURES = {
     initialDenominator: 2,
     ratioLabel: "Соотношение диаметра к длине",
     getDimensions: (diameter, length) => ({ diameter, length }),
+    createConstruction: cylinderConstruction,
     createGeometry: ({ diameter, length }) =>
       new THREE.CylinderGeometry(diameter / 2, diameter / 2, length, 64)
   },
@@ -77,7 +79,7 @@ export function createFigure(figureId) {
 
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel,
-    getDimensions, createGeometry, yaw = -Math.PI / 8,
+    getDimensions, createGeometry, createConstruction, yaw = -Math.PI / 8,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
   const initialIndex = ratioDenominators.indexOf(initialDenominator);
@@ -99,6 +101,7 @@ export function createFigure(figureId) {
 
   return {
     root,
+    construction: createConstruction?.(dimensions),
     ratioDenominators,
     ratioLabels,
     ratioLabel,
