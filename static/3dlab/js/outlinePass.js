@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 
 export const OUTLINE_MASK_GLSL = `
 uniform sampler2D tN;
@@ -70,7 +73,27 @@ function createHiddenEdges(figure, depthTexture, resolution) {
   return lines;
 }
 
-export function createOutlinePass(figure) {
+function createConstructionLines(specs) {
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false;
+  specs.forEach(({ color, positions }, index) => {
+    const geometry = new LineSegmentsGeometry().setPositions(positions);
+    const material = new LineMaterial({
+      color,
+      linewidth: 1,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const lines = new LineSegments2(geometry, material);
+    lines.renderOrder = -3 + index;
+    group.add(lines);
+  });
+  return group;
+}
+
+export function createOutlinePass(figure, construction) {
   const size = new THREE.Vector2();
   const normals = new THREE.MeshNormalMaterial();
   const target = new THREE.WebGLRenderTarget(1, 1, {
@@ -78,6 +101,7 @@ export function createOutlinePass(figure) {
   });
   const overlay = new THREE.Scene();
   let hiddenEdges = null;
+  let constructionLines = null;
   const geometry = new THREE.PlaneGeometry(2, 2);
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -140,6 +164,21 @@ export function createOutlinePass(figure) {
         }
         if (hiddenEdges) hiddenEdges.visible = hiddenEdgeOpacity > 0;
 
+        if (construction && hiddenEdgeOpacity > 0) {
+          if (!constructionLines) {
+            constructionLines = createConstructionLines(construction);
+            overlay.add(constructionLines);
+          }
+          const opacity = Math.min(1, hiddenEdgeOpacity / 0.3);
+          constructionLines.matrix.copy(figure.matrixWorld);
+          constructionLines.matrixWorldNeedsUpdate = true;
+          for (const line of constructionLines.children) {
+            line.material.resolution.copy(size);
+            line.material.opacity = opacity;
+          }
+        }
+        if (constructionLines) constructionLines.visible = hiddenEdgeOpacity > 0;
+
         renderer.setRenderTarget(previousTarget);
         renderer.autoClear = false;
         renderer.render(overlay, camera);
@@ -156,6 +195,10 @@ export function createOutlinePass(figure) {
       material.dispose();
       hiddenEdges?.geometry.dispose();
       hiddenEdges?.material.dispose();
+      constructionLines?.children.forEach(({ geometry, material }) => {
+        geometry.dispose();
+        material.dispose();
+      });
     }
   };
 }

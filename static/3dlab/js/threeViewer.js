@@ -173,14 +173,14 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 });
 }
 
-export function setModel(root, { outline = false } = {}) {
+export function setModel(root, { outline = false, construction } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
 
   currentModel = root;
   scene.add(currentModel);
-  setFigureOutline(outline ? root : null);
+  setFigureOutline(outline ? root : null, construction);
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;
@@ -194,9 +194,9 @@ export function setModel(root, { outline = false } = {}) {
   }
 }
 
-function setFigureOutline(figure) {
+function setFigureOutline(figure, construction) {
   figureOutline?.dispose();
-  figureOutline = figure ? createOutlinePass(figure) : null;
+  figureOutline = figure ? createOutlinePass(figure, construction) : null;
 }
 
 export function clearModel(options = {}) {
