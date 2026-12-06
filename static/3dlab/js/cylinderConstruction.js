@@ -31,7 +31,7 @@ export function cylinderConstruction({ diameter, length }) {
   }
 
   return [
-    { color: 0xffffff, positions: frame },
-    { color: 0xdf1a84, positions: axes }
+    { color: 0x8888ff, positions: frame },
+    { color: 0xdf1a84, width: 1.25, positions: axes }
   ];
 }
