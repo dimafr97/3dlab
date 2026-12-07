@@ -11,6 +11,7 @@ function extrudeBase(shape, length) {
 const FIGURES = {
   cylinder: {
     length: 2,
+    zoomToEnd: true,
     ratioDenominators: [6, 3, 2, 1.5, 1],
     initialDenominator: 2,
     ratioLabel: "Соотношение диаметра к длине",
@@ -79,7 +80,7 @@ export function createFigure(figureId) {
 
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel,
-    getDimensions, createGeometry, createConstruction, yaw = -Math.PI / 8,
+    getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
   const initialIndex = ratioDenominators.indexOf(initialDenominator);
@@ -101,6 +102,9 @@ export function createFigure(figureId) {
 
   return {
     root,
+    endFocus: zoomToEnd
+      ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
+      : undefined,
     construction: createConstruction?.(dimensions),
     ratioDenominators,
     ratioLabels,
