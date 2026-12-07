@@ -14,6 +14,7 @@ let camera = null;
 let renderer = null;
 
 let currentModel = null;
+let endOrbit = null;
 let figureOutline = null;
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
@@ -173,12 +174,13 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 });
 }
 
-export function setModel(root, { outline = false, construction } = {}) {
+export function setModel(root, { outline = false, construction, endFocus } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
 
   currentModel = root;
+  endOrbit = null;
   scene.add(currentModel);
   setFigureOutline(outline ? root : null, construction);
 
@@ -191,6 +193,7 @@ export function setModel(root, { outline = false, construction } = {}) {
     applyRoomsFlatMaterials(root);
   } else {
     fitCameraToModel(root);
+    if (endFocus) setupEndOrbit(root, endFocus);
   }
 }
 
@@ -204,6 +207,7 @@ export function clearModel(options = {}) {
 
   if (!scene) return;
 
+  endOrbit = null;
   setFigureOutline(null);
   if (currentModel) {
     scene.remove(currentModel);
@@ -275,6 +279,23 @@ function fitCameraToModel(root) {
   state.radius = dist;
   state.minRadius = dist * 0.4;
   state.maxRadius = dist * 6.0;
+}
+
+function setupEndOrbit(root, { offset, radius }) {
+  const center = root.getWorldPosition(new THREE.Vector3());
+  const worldOffset = root.localToWorld(offset.clone()).sub(center);
+  const halfVerticalFov = THREE.MathUtils.degToRad(camera.fov / 2);
+  const halfHorizontalFov = Math.atan(Math.tan(halfVerticalFov) * camera.aspect);
+  const capFitDistance = 1.05 * radius / Math.sin(Math.min(halfVerticalFov, halfHorizontalFov));
+
+  state.minRadius = Math.max(state.minRadius, Math.min(capFitDistance, state.radius * 0.95));
+  endOrbit = {
+    center,
+    offset: worldOffset,
+    overviewRadius: state.radius,
+    goalRadius: state.radius,
+    side: 0
+  };
 }
 
 function findHelperObject(root, name) {
@@ -430,15 +451,34 @@ state.maxRadius = radius * 2.5;
 }
 
 function updateCameraPosition() {
+  if (endOrbit) {
+    const remaining = endOrbit.goalRadius - state.radius;
+    state.radius = Math.abs(remaining) < 0.0001
+      ? endOrbit.goalRadius
+      : state.radius + remaining * 0.25;
+  }
   const r = state.radius;
 
   const x = r * Math.sin(state.rotY) * Math.cos(state.rotX);
   const z = r * Math.cos(state.rotY) * Math.cos(state.rotX);
   const y = r * Math.sin(state.rotX);
 
-  const tx = roomsFlatMode ? state.target.x : 0;
-  const ty = roomsFlatMode ? state.target.y : 0;
-  const tz = roomsFlatMode ? state.target.z : 0;
+  if (endOrbit) {
+    const { center, offset, overviewRadius } = endOrbit;
+    // Both zoom directions use the same distance-to-target mapping.
+    const progress = 1 - THREE.MathUtils.smoothstep(r, state.minRadius, overviewRadius);
+    if (progress === 0) {
+      endOrbit.side = 0;
+    } else if (endOrbit.side === 0) {
+      endOrbit.side = x * offset.x + y * offset.y + z * offset.z < 0 ? -1 : 1;
+    }
+    state.target.copy(center).addScaledVector(offset, progress * endOrbit.side);
+  }
+
+  const useTarget = roomsFlatMode || endOrbit;
+  const tx = useTarget ? state.target.x : 0;
+  const ty = useTarget ? state.target.y : 0;
+  const tz = useTarget ? state.target.z : 0;
 
 camera.position.set(tx + x, ty + y, tz + z);
 
@@ -1397,6 +1437,13 @@ export function setRoomsFlatMode(enabled, root = currentModel) {
   }
 }
 
+function applyZoomDelta(delta) {
+  const radius = endOrbit?.goalRadius ?? state.radius;
+  const next = THREE.MathUtils.clamp(radius + delta, state.minRadius, state.maxRadius);
+  if (endOrbit) endOrbit.goalRadius = next;
+  else state.radius = next;
+}
+
 function initControls(canvas) {
   let dragging = false;
   let lastX = 0, lastY = 0;
@@ -1437,11 +1484,7 @@ canvas.addEventListener("wheel", (e) => {
 
   const delta = e.deltaY * (roomsFlatMode ? 0.00025 : 0.002);
 
-  state.radius = THREE.MathUtils.clamp(
-    state.radius + delta,
-    state.minRadius,
-    state.maxRadius
-  );
+  applyZoomDelta(delta);
 }, { passive: false });
 
   canvas.addEventListener("touchstart", (e) => {
@@ -1486,11 +1529,7 @@ if (touchMode === "zoom" && e.touches.length === 2) {
 
   lastPinch = dist;
 
-  state.radius = THREE.MathUtils.clamp(
-    state.radius + delta,
-    state.minRadius,
-    state.maxRadius
-  );
+  applyZoomDelta(delta);
 }
   }, { passive: false });
 
