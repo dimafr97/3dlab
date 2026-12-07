@@ -76,7 +76,7 @@ function createHiddenEdges(figure, depthTexture, resolution) {
 function createConstructionLines(specs) {
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
-  specs.forEach(({ color, positions, width = 1 }, index) => {
+  specs.forEach(({ color, positions, width = 1, updatePositions }, index) => {
     const geometry = new LineSegmentsGeometry().setPositions(positions);
     const material = new LineMaterial({
       color,
@@ -88,6 +88,14 @@ function createConstructionLines(specs) {
     });
     const lines = new LineSegments2(geometry, material);
     lines.renderOrder = -3 + index;
+    if (updatePositions) {
+      const buffer = geometry.getAttribute("instanceStart").data;
+      buffer.setUsage(THREE.DynamicDrawUsage);
+      lines.frustumCulled = false;
+      lines.userData.updatePositions = (figureMatrix, camera, size) => {
+        if (updatePositions(buffer.array, figureMatrix, camera, size)) buffer.needsUpdate = true;
+      };
+    }
     group.add(lines);
   });
   return group;
@@ -175,6 +183,7 @@ export function createOutlinePass(figure, construction) {
           for (const line of constructionLines.children) {
             line.material.resolution.copy(size);
             line.material.opacity = opacity;
+            line.userData.updatePositions?.(figure.matrixWorld, camera, size);
           }
         }
         if (constructionLines) constructionLines.visible = hiddenEdgeOpacity > 0;
