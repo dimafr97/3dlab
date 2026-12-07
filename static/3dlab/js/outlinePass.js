@@ -92,8 +92,8 @@ function createConstructionLines(specs) {
       const buffer = geometry.getAttribute("instanceStart").data;
       buffer.setUsage(THREE.DynamicDrawUsage);
       lines.frustumCulled = false;
-      lines.userData.updatePositions = (figureMatrix, camera, size) => {
-        if (updatePositions(buffer.array, figureMatrix, camera, size)) buffer.needsUpdate = true;
+      lines.userData.updatePositions = (figureMatrix, camera) => {
+        if (updatePositions(buffer.array, figureMatrix, camera)) buffer.needsUpdate = true;
       };
     }
     group.add(lines);
@@ -183,7 +183,7 @@ export function createOutlinePass(figure, construction) {
           for (const line of constructionLines.children) {
             line.material.resolution.copy(size);
             line.material.opacity = opacity;
-            line.userData.updatePositions?.(figure.matrixWorld, camera, size);
+            line.userData.updatePositions?.(figure.matrixWorld, camera);
           }
         }
         if (constructionLines) constructionLines.visible = hiddenEdgeOpacity > 0;
