@@ -1103,12 +1103,19 @@ body.inset-mode #insetOpacityRow {
   background: var(--range-accent);
 }
 
+#figureProportionsRow > .viewer-range-label,
+#figureOpacityRow > .viewer-range-label {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: .85;
+}
+
 .figure-scale-row {
   align-items: flex-start;
 }
 
 .figure-scale-row > .viewer-range-label {
-  padding-top: 3px;
+  padding-top: 2px;
 }
 
 .figure-scale-control {
@@ -1122,6 +1129,14 @@ body.inset-mode #insetOpacityRow {
   z-index: 1;
   width: 100%;
   margin: 0;
+}
+
+.figure-scale-control > .viewer-range-input::-webkit-slider-thumb {
+  background: transparent;
+}
+
+.figure-scale-control > .viewer-range-input::-moz-range-thumb {
+  background: transparent;
 }
 
 .figure-scale-presets {
@@ -1165,8 +1180,25 @@ body.inset-mode #insetOpacityRow {
   font-weight: 700;
 }
 
-.figure-scale-preset[aria-pressed="true"]::before {
-  opacity: 0;
+.figure-scale-presets::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: calc(-10px - var(--range-thumb) / 2);
+  left: var(--scale-thumb-position);
+  width: var(--range-thumb);
+  height: var(--range-thumb);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--range-accent);
+  pointer-events: none;
+  transition: left 180ms cubic-bezier(.22, .75, .25, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure-scale-presets::after {
+    transition: none;
+  }
 }
 
 /* Горизонтальный drag на сенсорных экранах */
@@ -1269,7 +1301,7 @@ body.inset-mode #insetOpacityRow {
   </div>
 </div>
 <div class="viewer-toolbar-row viewer-range-row" id="figureOpacityRow" hidden>
-  <label class="viewer-range-label" for="figureOpacitySlider">Непрозрачность</label>
+  <label class="viewer-range-label" for="figureOpacitySlider">Прозрачность</label>
   <input class="viewer-range-input viewer-range-input-filled" id="figureOpacitySlider" type="range" min="0" max="100" step="1" value="100">
 </div>
       </div>
