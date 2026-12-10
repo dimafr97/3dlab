@@ -1036,6 +1036,8 @@ body.inset-mode #insetOpacityRow {
 }
 
 .viewer-range-row {
+  --range-thumb: 16px;
+  --range-accent: #8888ff;
   gap: 10px;
 }
 
@@ -1050,8 +1052,55 @@ body.inset-mode #insetOpacityRow {
 }
 
 .viewer-range-input {
+  --range-track-color: #3d3d45;
+  --range-track: var(--range-track-color);
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
   flex: 1;
-  accent-color: #8888ff;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 20px;
+  margin: 0 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.viewer-range-input-filled {
+  --range-track: linear-gradient(to right, var(--range-accent) var(--range-progress, 100%),
+    var(--range-track-color) var(--range-progress, 100%));
+}
+
+.viewer-range-input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 6px;
+  background: var(--range-track);
+}
+
+.viewer-range-input::-moz-range-track {
+  height: 8px;
+  border-radius: 6px;
+  background: var(--range-track);
+}
+
+.viewer-range-input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: var(--range-thumb);
+  height: var(--range-thumb);
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--range-accent);
+}
+
+.viewer-range-input::-moz-range-thumb {
+  width: var(--range-thumb);
+  height: var(--range-thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--range-accent);
 }
 
 .figure-scale-row {
@@ -1063,63 +1112,22 @@ body.inset-mode #insetOpacityRow {
 }
 
 .figure-scale-control {
-  --scale-thumb: 16px;
-  --scale-accent: #8888ff;
   flex: 1;
   min-width: 0;
   margin-inline: 2px;
 }
 
-.figure-scale-input {
-  appearance: none;
-  -webkit-appearance: none;
-  display: block;
+.figure-scale-control > .viewer-range-input {
   position: relative;
   z-index: 1;
-  box-sizing: border-box;
   width: 100%;
-  height: 20px;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.figure-scale-input::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: 6px;
-  background: #3d3d45;
-}
-
-.figure-scale-input::-moz-range-track {
-  height: 8px;
-  border-radius: 6px;
-  background: #3d3d45;
-}
-
-.figure-scale-input::-webkit-slider-thumb {
-  appearance: none;
-  -webkit-appearance: none;
-  width: var(--scale-thumb);
-  height: var(--scale-thumb);
-  margin-top: -4px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--scale-accent);
-}
-
-.figure-scale-input::-moz-range-thumb {
-  width: var(--scale-thumb);
-  height: var(--scale-thumb);
-  border: 0;
-  border-radius: 50%;
-  background: var(--scale-accent);
 }
 
 .figure-scale-presets {
   position: relative;
   height: 24px;
-  margin-inline: calc(var(--scale-thumb) / 2);
+  margin-inline: calc(var(--range-thumb) / 2);
 }
 
 .figure-scale-preset {
@@ -1153,7 +1161,7 @@ body.inset-mode #insetOpacityRow {
 }
 
 .figure-scale-preset[aria-pressed="true"] {
-  color: var(--scale-accent);
+  color: var(--range-accent);
   font-weight: 700;
 }
 
@@ -1250,19 +1258,19 @@ body.inset-mode #insetOpacityRow {
   <button class="btn nav-btn" id="nextBtn">Следующая</button>
 </div>
 <div class="viewer-toolbar-row viewer-range-row" id="insetOpacityRow" style="display:none;">
-  <div class="viewer-range-label">Прозрачность</div>
-  <input class="viewer-range-input" id="insetOpacitySlider" type="range" min="0" max="100" value="100">
+  <label class="viewer-range-label" for="insetOpacitySlider">Прозрачность</label>
+  <input class="viewer-range-input viewer-range-input-filled" id="insetOpacitySlider" type="range" min="0" max="100" value="100">
 </div>
 <div class="viewer-toolbar-row viewer-range-row figure-scale-row" id="figureProportionsRow" hidden>
   <label class="viewer-range-label" for="figureProportionsSlider">Масштаб</label>
   <div class="figure-scale-control">
-    <input class="viewer-range-input figure-scale-input" id="figureProportionsSlider" type="range" min="0" step="1">
+    <input class="viewer-range-input" id="figureProportionsSlider" type="range" min="0" step="1">
     <div class="figure-scale-presets" id="figureScalePresets" role="group" aria-label="Значения масштаба"></div>
   </div>
 </div>
 <div class="viewer-toolbar-row viewer-range-row" id="figureOpacityRow" hidden>
   <label class="viewer-range-label" for="figureOpacitySlider">Непрозрачность</label>
-  <input class="viewer-range-input" id="figureOpacitySlider" type="range" min="0" max="100" step="1" value="100">
+  <input class="viewer-range-input viewer-range-input-filled" id="figureOpacitySlider" type="range" min="0" max="100" step="1" value="100">
 </div>
       </div>
 

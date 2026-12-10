@@ -1,4 +1,4 @@
-import { isolateRangeDrag } from "./rangeInput.js";
+import { isolateRangeDrag, updateRangeFill } from "./rangeInput.js";
 
 function formatRatio(figure, index) {
   return figure.ratioLabels?.[index] ?? `1:${String(figure.ratioDenominators[index]).replace(".", ",")}`;
@@ -33,6 +33,7 @@ export function initFigureControls() {
   if (opacitySlider) {
     isolateRangeDrag(opacitySlider);
     opacitySlider.addEventListener("input", () => {
+      updateRangeFill(opacitySlider);
       figure?.setOpacity(opacitySlider.valueAsNumber / 100);
     });
   }
@@ -61,6 +62,7 @@ export function initFigureControls() {
       row.hidden = false;
       if (opacitySlider) {
         opacitySlider.value = figure.opacity * 100;
+        updateRangeFill(opacitySlider);
         opacityRow.hidden = false;
       }
     },
