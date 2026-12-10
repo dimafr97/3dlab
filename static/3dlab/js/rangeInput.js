@@ -6,3 +6,9 @@ export function isolateRangeDrag(input) {
     input.addEventListener(type, stop, options);
   }
 }
+
+export function updateRangeFill(input) {
+  const min = Number(input.min);
+  const span = Number(input.max) - min;
+  input.style.setProperty("--range-progress", `${100 * (input.valueAsNumber - min) / span}%`);
+}

@@ -20,7 +20,7 @@ import {
   setSectionEdgesAlpha
 } from "./threeViewer.js";
 import { loadModel } from "./models.js";
-import { isolateRangeDrag } from "./rangeInput.js";
+import { isolateRangeDrag, updateRangeFill } from "./rangeInput.js";
 import { INSETS, getInsetMeta } from "./insetsModels.js";
 import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSchemeView } from "./scheme.js";
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
@@ -152,7 +152,10 @@ function enterInsetMode() {
 
   // ✅ Сбрасываем прозрачность на 100% при входе во Врезки
   currentOpacity = 1;
-  if (dom?.insetOpacitySlider) dom.insetOpacitySlider.value = "100";
+  if (dom?.insetOpacitySlider) {
+    dom.insetOpacitySlider.value = "100";
+    updateRangeFill(dom.insetOpacitySlider);
+  }
 }
 
 
@@ -193,6 +196,7 @@ function hardResetInsetRuntime() {
 
   if (dom?.insetOpacitySlider) {
     dom.insetOpacitySlider.value = "100";
+    updateRangeFill(dom.insetOpacitySlider);
   }
 
   setCadAlpha(0);
@@ -456,6 +460,7 @@ function setupUiHandlers() {
 
   // ✅ Ползунок прозрачности (работает только для выбранного материала, например "3")
 dom.insetOpacitySlider?.addEventListener("input", () => {
+  updateRangeFill(dom.insetOpacitySlider);
 const v = Number(dom.insetOpacitySlider.value || 100); // 0..100
 const uiOpacity = Math.max(0, Math.min(1, v / 100));   // 0..1
 const cadAlpha = Math.min(1, Math.max(0, (1 - uiOpacity) / 0.3));
