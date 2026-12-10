@@ -17,6 +17,8 @@ export function initFigureControls() {
   function updateCurrentRatio() {
     const index = figure.presetIndex;
     slider.setAttribute("aria-valuetext", formatRatio(figure, index));
+    const lastIndex = Number(slider.max);
+    presets.style.setProperty("--scale-thumb-position", `${lastIndex ? 100 * index / lastIndex : 50}%`);
     Array.from(presets.children).forEach((button, presetIndex) => {
       button.setAttribute("aria-pressed", String(index === presetIndex));
     });
