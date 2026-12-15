@@ -8,9 +8,28 @@ function extrudeBase(shape, length) {
     .rotateX(-Math.PI / 2);
 }
 
-const UPRIGHT_PLATE = {
+function createTriangularGeometry({ side, length }) {
+  const altitude = side * Math.sqrt(3) / 2;
+  const triangle = new THREE.Shape();
+  triangle.moveTo(-2 * altitude / 3, 0);
+  triangle.lineTo(altitude / 3, side / 2);
+  triangle.lineTo(altitude / 3, -side / 2);
+  triangle.closePath();
+
+  return extrudeBase(triangle, length);
+}
+
+function createHexagonalGeometry({ vertexDistance, length }) {
+  const radius = vertexDistance / 2;
+  const vertices = Array.from({ length: 6 }, (_, index) => {
+    const angle = index * Math.PI / 3;
+    return new THREE.Vector2(radius * Math.sin(angle), radius * Math.cos(angle));
+  });
+  return extrudeBase(new THREE.Shape(vertices), length);
+}
+
+const PLATE_SCALE = {
   length: 0.75,
-  roll: 0,
   ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
   ratioLabels: ["3:4", "1:2", "1:4", "1:6", "1:8"],
   initialDenominator: 3 / 4
@@ -43,16 +62,7 @@ const FIGURES = {
     initialDenominator: 2,
     ratioLabel: "Соотношение стороны основания к длине",
     getDimensions: (side, length) => ({ side, length }),
-    createGeometry: ({ side, length }) => {
-      const altitude = side * Math.sqrt(3) / 2;
-      const triangle = new THREE.Shape();
-      triangle.moveTo(-2 * altitude / 3, 0);
-      triangle.lineTo(altitude / 3, side / 2);
-      triangle.lineTo(altitude / 3, -side / 2);
-      triangle.closePath();
-
-      return extrudeBase(triangle, length);
-    }
+    createGeometry: createTriangularGeometry
   },
   hexagonalPrism: {
     length: 2,
@@ -60,14 +70,7 @@ const FIGURES = {
     initialDenominator: 2,
     ratioLabel: "Соотношение расстояния между противоположными вершинами основания к длине",
     getDimensions: (vertexDistance, length) => ({ vertexDistance, length }),
-    createGeometry: ({ vertexDistance, length }) => {
-      const radius = vertexDistance / 2;
-      const vertices = Array.from({ length: 6 }, (_, index) => {
-        const angle = index * Math.PI / 3;
-        return new THREE.Vector2(radius * Math.sin(angle), radius * Math.cos(angle));
-      });
-      return extrudeBase(new THREE.Shape(vertices), length);
-    }
+    createGeometry: createHexagonalGeometry
   },
   rectangularPlate: {
     length: 2,
@@ -82,17 +85,34 @@ const FIGURES = {
     scaleBase: (scale, factor) => scale.set(1, 1, factor)
   },
   roundPlate: {
-    ...UPRIGHT_PLATE,
+    ...PLATE_SCALE,
+    roll: 0,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
     createGeometry: ({ diameter, height }) =>
       new THREE.CylinderGeometry(diameter / 2, diameter / 2, height, 64)
   },
   squarePlate: {
-    ...UPRIGHT_PLATE,
+    ...PLATE_SCALE,
+    roll: 0,
     ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
     getDimensions: (side, height) => ({ side, height }),
     createGeometry: ({ side, height }) => new THREE.BoxGeometry(side, height, side)
+  },
+  triangularPlate: {
+    ...PLATE_SCALE,
+    yaw: -3 * Math.PI / 8,
+    ratioLabel: "Отношение толщины треугольной пластины к стороне куба",
+    getDimensions: (side, length) => ({ side, length }),
+    createGeometry: createTriangularGeometry
+  },
+  hexagonalPlate: {
+    ...PLATE_SCALE,
+    yaw: -3 * Math.PI / 8,
+    ratioLabel: "Отношение толщины шестигранной пластины к стороне куба",
+    getDimensions: (acrossFlats, length) => ({ acrossFlats, length }),
+    createGeometry: ({ acrossFlats, length }) =>
+      createHexagonalGeometry({ vertexDistance: 2 * acrossFlats / Math.sqrt(3), length })
   }
 };
 

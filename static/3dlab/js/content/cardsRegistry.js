@@ -64,6 +64,36 @@ export const CARDS = {
       }
     }
   },
+  figure_triangular_plate: {
+    id: "figure_triangular_plate",
+    title: "Треугольная пластина",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "triangularPlate" }]
+          }
+        }
+      }
+    }
+  },
+  figure_hexagonal_plate: {
+    id: "figure_hexagonal_plate",
+    title: "Шестигранная пластина",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "hexagonalPlate" }]
+          }
+        }
+      }
+    }
+  },
   figure_triangular_prism: {
     id: "figure_triangular_prism",
     title: "Треугольная призма",

@@ -605,6 +605,18 @@ export const CONTENT_TREE = {
                       type: NODE_TYPES.CARD,
                       title: "Шестигранная призма",
                       ref: "figure_hexagonal_prism"
+                    },
+                    {
+                      id: "composition_figures_triangular_plate",
+                      type: NODE_TYPES.CARD,
+                      title: "Треугольная пластина",
+                      ref: "figure_triangular_plate"
+                    },
+                    {
+                      id: "composition_figures_hexagonal_plate",
+                      type: NODE_TYPES.CARD,
+                      title: "Шестигранная пластина",
+                      ref: "figure_hexagonal_plate"
                     }
                   ]
                 },
