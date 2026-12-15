@@ -4,6 +4,21 @@ import { BLOCKS, SUBBLOCKS, CONTENT_TYPES } from "./contentTypes.js";
 import { VIEWER_PROFILES } from "./viewerProfiles.js";
 
 export const CARDS = {
+  figure_square_plate: {
+    id: "figure_square_plate",
+    title: "Квадратная пластина",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "squarePlate" }]
+          }
+        }
+      }
+    }
+  },
   figure_rectangular_plate: {
     id: "figure_rectangular_plate",
     title: "Прямоугольная пластина",
