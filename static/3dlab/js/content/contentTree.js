@@ -578,6 +578,12 @@ export const CONTENT_TREE = {
                       type: NODE_TYPES.CARD,
                       title: "Прямоугольная пластина",
                       ref: "figure_rectangular_plate"
+                    },
+                    {
+                      id: "composition_figures_square_plate",
+                      type: NODE_TYPES.CARD,
+                      title: "Квадратная пластина",
+                      ref: "figure_square_plate"
                     }
                   ]
                 },

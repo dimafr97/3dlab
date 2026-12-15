@@ -8,6 +8,14 @@ function extrudeBase(shape, length) {
     .rotateX(-Math.PI / 2);
 }
 
+const UPRIGHT_PLATE = {
+  length: 0.75,
+  roll: 0,
+  ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
+  ratioLabels: ["3:4", "1:2", "1:4", "1:6", "1:8"],
+  initialDenominator: 3 / 4
+};
+
 const FIGURES = {
   cylinder: {
     length: 2,
@@ -74,15 +82,17 @@ const FIGURES = {
     scaleBase: (scale, factor) => scale.set(1, 1, factor)
   },
   roundPlate: {
-    length: 0.75,
-    roll: 0,
-    ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
-    ratioLabels: ["3:4", "1:2", "1:4", "1:6", "1:8"],
-    initialDenominator: 3 / 4,
+    ...UPRIGHT_PLATE,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
     createGeometry: ({ diameter, height }) =>
       new THREE.CylinderGeometry(diameter / 2, diameter / 2, height, 64)
+  },
+  squarePlate: {
+    ...UPRIGHT_PLATE,
+    ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
+    getDimensions: (side, height) => ({ side, height }),
+    createGeometry: ({ side, height }) => new THREE.BoxGeometry(side, height, side)
   }
 };
 
@@ -108,7 +118,7 @@ export function createFigure(figureId) {
   });
   const root = new THREE.Mesh(geometry, material);
 
-  // The mesh's local Y axis is its axial dimension. Round plates keep that axis vertical.
+  // The mesh's local Y axis is its axial dimension. Upright plates keep it vertical.
   root.rotation.set(0, yaw, roll);
 
   return {
