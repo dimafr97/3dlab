@@ -19,6 +19,21 @@ export const CARDS = {
       }
     }
   },
+  figure_round_plate: {
+    id: "figure_round_plate",
+    title: "Круглая пластина",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "roundPlate" }]
+          }
+        }
+      }
+    }
+  },
   figure_hexagonal_prism: {
     id: "figure_hexagonal_prism",
     title: "Шестигранная призма",

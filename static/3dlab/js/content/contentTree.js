@@ -614,6 +614,12 @@ export const CONTENT_TREE = {
                       type: NODE_TYPES.CARD,
                       title: "Цилиндр",
                       ref: "figure_cylinder"
+                    },
+                    {
+                      id: "composition_figures_round_plate",
+                      type: NODE_TYPES.CARD,
+                      title: "Круглая пластина",
+                      ref: "figure_round_plate"
                     }
                   ]
                 }

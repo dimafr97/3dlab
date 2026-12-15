@@ -72,6 +72,17 @@ const FIGURES = {
     getDimensions: (depth, length, height) => ({ depth, length, height }),
     createGeometry: ({ depth, length, height }) => new THREE.BoxGeometry(height, length, depth),
     scaleBase: (scale, factor) => scale.set(1, 1, factor)
+  },
+  roundPlate: {
+    length: 0.75,
+    roll: 0,
+    ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
+    ratioLabels: ["3:4", "1:2", "1:4", "1:6", "1:8"],
+    initialDenominator: 3 / 4,
+    ratioLabel: "Отношение высоты круглой пластины к высоте куба",
+    getDimensions: (diameter, height) => ({ diameter, height }),
+    createGeometry: ({ diameter, height }) =>
+      new THREE.CylinderGeometry(diameter / 2, diameter / 2, height, 64)
   }
 };
 
@@ -80,7 +91,7 @@ export function createFigure(figureId) {
 
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel,
-    getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8,
+    getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8, roll = -Math.PI / 2,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
   const initialIndex = ratioDenominators.indexOf(initialDenominator);
@@ -97,8 +108,8 @@ export function createFigure(figureId) {
   });
   const root = new THREE.Mesh(geometry, material);
 
-  // The mesh's local Y axis is its length. Tilt it horizontally so one end is visible.
-  root.rotation.set(0, yaw, -Math.PI / 2);
+  // The mesh's local Y axis is its axial dimension. Round plates keep that axis vertical.
+  root.rotation.set(0, yaw, roll);
 
   return {
     root,
