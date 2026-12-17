@@ -1,9 +1,5 @@
 import { isolateRangeDrag, updateRangeFill } from "./rangeInput.js";
 
-function formatRatio(figure, index) {
-  return figure.ratioLabels?.[index] ?? `1:${String(figure.ratioDenominators[index]).replace(".", ",")}`;
-}
-
 export function initFigureControls() {
   const row = document.getElementById("figureProportionsRow");
   if (!row) return;
@@ -14,9 +10,9 @@ export function initFigureControls() {
   const opacitySlider = opacityRow?.querySelector("input");
   let figure = null;
 
-  function updateCurrentRatio() {
+  function updateCurrentPreset() {
     const index = figure.presetIndex;
-    slider.setAttribute("aria-valuetext", formatRatio(figure, index));
+    slider.setAttribute("aria-valuetext", figure.presetLabels[index]);
     const lastIndex = Number(slider.max);
     presets.style.setProperty("--scale-thumb-position", `${lastIndex ? 100 * index / lastIndex : 50}%`);
     Array.from(presets.children).forEach((button, presetIndex) => {
@@ -29,7 +25,7 @@ export function initFigureControls() {
   slider.addEventListener("input", () => {
     if (!figure) return;
     figure.setPreset(slider.valueAsNumber);
-    updateCurrentRatio();
+    updateCurrentPreset();
   });
 
   if (opacitySlider) {
@@ -44,15 +40,15 @@ export function initFigureControls() {
     show(nextFigure) {
       figure = nextFigure;
       slider.setAttribute("aria-label", `Масштаб: ${figure.ratioLabel.toLowerCase()}`);
-      const lastIndex = figure.ratioDenominators.length - 1;
+      const lastIndex = figure.presetLabels.length - 1;
       slider.max = lastIndex;
       slider.value = figure.presetIndex;
       presets.style.setProperty("--scale-stop-width", `${100 / (lastIndex || 1)}%`);
-      presets.replaceChildren(...figure.ratioDenominators.map((_, index) => {
+      presets.replaceChildren(...figure.presetLabels.map((label, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "figure-scale-preset";
-        button.textContent = formatRatio(figure, index);
+        button.textContent = label;
         button.style.left = `${lastIndex ? 100 * index / lastIndex : 50}%`;
         button.addEventListener("click", () => {
           slider.value = index;
@@ -60,7 +56,7 @@ export function initFigureControls() {
         });
         return button;
       }));
-      updateCurrentRatio();
+      updateCurrentPreset();
       row.hidden = false;
       if (opacitySlider) {
         opacitySlider.value = figure.opacity * 100;

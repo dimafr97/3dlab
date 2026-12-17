@@ -28,6 +28,15 @@ function createHexagonalGeometry({ vertexDistance, length }) {
   return extrudeBase(new THREE.Shape(vertices), length);
 }
 
+function createPyramidGeometry({ side, height }) {
+  const cone = new THREE.ConeGeometry(side * Math.SQRT1_2, height, 4)
+    .rotateY(Math.PI / 4);
+  const geometry = cone.toNonIndexed();
+  cone.dispose();
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 const PLATE_SCALE = {
   length: 0.75,
   ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
@@ -63,6 +72,15 @@ const FIGURES = {
     ratioLabel: "Соотношение стороны основания к длине",
     getDimensions: (side, length) => ({ side, length }),
     createGeometry: createTriangularGeometry
+  },
+  pyramid: {
+    referenceSize: 1,
+    scaleFactors: [1, 1.5, 2],
+    fitScale: 1.5,
+    ratioLabel: "Коэффициент увеличения",
+    roll: 0,
+    getDimensions: (side) => ({ side, height: side * 1.5 }),
+    createGeometry: createPyramidGeometry
   },
   hexagonalPrism: {
     length: 2,
@@ -120,12 +138,18 @@ export function createFigure(figureId) {
   if (!Object.hasOwn(FIGURES, figureId)) return null;
 
   const {
-    length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel,
+    length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
+    fitScale = 1,
     getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8, roll = -Math.PI / 2,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
-  const initialIndex = ratioDenominators.indexOf(initialDenominator);
-  const initialBaseSize = referenceSize / initialDenominator;
+  const presetValues = scaleFactors ?? ratioDenominators;
+  const presetLabels = scaleFactors
+    ? scaleFactors.map((factor) => `×${String(factor).replace(".", ",")}`)
+    : ratioLabels ?? ratioDenominators.map((denominator) => `1:${String(denominator).replace(".", ",")}`);
+  const initialIndex = scaleFactors ? 0 : ratioDenominators.indexOf(initialDenominator);
+  const baseSizeForPreset = (value) => scaleFactors ? referenceSize * value : referenceSize / value;
+  const initialBaseSize = baseSizeForPreset(presetValues[initialIndex]);
   let dimensions = getDimensions(initialBaseSize, length, referenceSize);
   let presetIndex = initialIndex;
 
@@ -138,17 +162,17 @@ export function createFigure(figureId) {
   });
   const root = new THREE.Mesh(geometry, material);
 
-  // The mesh's local Y axis is its axial dimension. Upright plates keep it vertical.
+  // The mesh's local Y axis is its axial dimension. Upright figures keep it vertical.
   root.rotation.set(0, yaw, roll);
 
   return {
     root,
+    fitScale,
     endFocus: zoomToEnd
       ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
       : undefined,
     construction: createConstruction?.(dimensions),
-    ratioDenominators,
-    ratioLabels,
+    presetLabels,
     ratioLabel,
     initialIndex,
     get presetIndex() {
@@ -173,12 +197,16 @@ export function createFigure(figureId) {
       }
     },
     setPreset(index) {
-      const denominator = ratioDenominators[index];
-      if (!Number.isFinite(denominator) || denominator <= 0) return;
+      const value = presetValues[index];
+      if (!Number.isFinite(value) || value <= 0) return;
 
-      const baseSize = referenceSize / denominator;
+      const baseSize = baseSizeForPreset(value);
       const baseScale = baseSize / initialBaseSize;
-      scaleBase(root.scale, baseScale);
+      if (scaleFactors) {
+        root.scale.setScalar(baseScale);
+      } else {
+        scaleBase(root.scale, baseScale);
+      }
       dimensions = getDimensions(baseSize, length, referenceSize);
       presetIndex = index;
     },

@@ -174,7 +174,7 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 });
 }
 
-export function setModel(root, { outline = false, construction, endFocus } = {}) {
+export function setModel(root, { outline = false, construction, endFocus, fitScale = 1 } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
@@ -192,7 +192,7 @@ export function setModel(root, { outline = false, construction, endFocus } = {})
     setupRoomCameraHelpers(root);
     applyRoomsFlatMaterials(root);
   } else {
-    fitCameraToModel(root);
+    fitCameraToModel(root, fitScale);
     if (endFocus) setupEndOrbit(root, endFocus);
   }
 }
@@ -265,13 +265,13 @@ function rebuildOutlinesForModel(root) {
   });
 }
 
-function fitCameraToModel(root) {
+function fitCameraToModel(root, fitScale = 1) {
   const box = new THREE.Box3().setFromObject(root);
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   const radius = sphere.radius || 1;
 
   const fovRad = camera.fov * Math.PI / 180;
-  let dist = radius / Math.sin(fovRad / 2);
+  let dist = radius * fitScale / Math.sin(fovRad / 2);
 
   const isMobile = /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (isMobile) dist *= 1.55;

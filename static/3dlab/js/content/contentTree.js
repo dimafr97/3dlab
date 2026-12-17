@@ -601,6 +601,12 @@ export const CONTENT_TREE = {
                       ref: "figure_triangular_prism"
                     },
                     {
+                      id: "composition_figures_pyramid",
+                      type: NODE_TYPES.CARD,
+                      title: "Пирамида",
+                      ref: "figure_pyramid"
+                    },
+                    {
                       id: "composition_figures_hexagonal_prism",
                       type: NODE_TYPES.CARD,
                       title: "Шестигранная призма",

@@ -369,7 +369,8 @@ function openFigureModel(modelItem, card) {
   threeSetModel(figure.root, {
     outline: true,
     construction: figure.construction,
-    endFocus: figure.endFocus
+    endFocus: figure.endFocus,
+    fitScale: figure.fitScale
   });
   figureControls?.show(figure);
 }
