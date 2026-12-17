@@ -109,6 +109,21 @@ export const CARDS = {
       }
     }
   },
+  figure_pyramid: {
+    id: "figure_pyramid",
+    title: "Пирамида",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "pyramid" }]
+          }
+        }
+      }
+    }
+  },
   figure_parallelepiped: {
     id: "figure_parallelepiped",
     title: "Параллелепипед",
