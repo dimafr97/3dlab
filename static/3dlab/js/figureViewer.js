@@ -44,6 +44,14 @@ const PLATE_SCALE = {
   initialDenominator: 3 / 4
 };
 
+const UNIFORM_SCALE = {
+  referenceSize: 1,
+  scaleFactors: [1, 1.5, 2],
+  fitScale: 1.5,
+  ratioLabel: "Коэффициент увеличения",
+  roll: 0
+};
+
 const FIGURES = {
   cylinder: {
     length: 2,
@@ -55,6 +63,17 @@ const FIGURES = {
     createConstruction: cylinderConstruction,
     createGeometry: ({ diameter, length }) =>
       new THREE.CylinderGeometry(diameter / 2, diameter / 2, length, 64)
+  },
+  cone: {
+    ...UNIFORM_SCALE,
+    getDimensions: (diameter) => ({ diameter, height: diameter * 1.5 }),
+    createGeometry: ({ diameter, height }) =>
+      new THREE.ConeGeometry(diameter / 2, height, 64)
+  },
+  cube: {
+    ...UNIFORM_SCALE,
+    getDimensions: (side) => ({ side }),
+    createGeometry: ({ side }) => new THREE.BoxGeometry(side, side, side)
   },
   parallelepiped: {
     length: 2,
@@ -74,11 +93,7 @@ const FIGURES = {
     createGeometry: createTriangularGeometry
   },
   pyramid: {
-    referenceSize: 1,
-    scaleFactors: [1, 1.5, 2],
-    fitScale: 1.5,
-    ratioLabel: "Коэффициент увеличения",
-    roll: 0,
+    ...UNIFORM_SCALE,
     getDimensions: (side) => ({ side, height: side * 1.5 }),
     createGeometry: createPyramidGeometry
   },

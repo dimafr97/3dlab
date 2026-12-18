@@ -568,6 +568,12 @@ export const CONTENT_TREE = {
                   desc: "Куб, параллелепипед, прямоугольная пластина и квадратная пластина",
                   children: [
                     {
+                      id: "composition_figures_cube",
+                      type: NODE_TYPES.CARD,
+                      title: "Куб",
+                      ref: "figure_cube"
+                    },
+                    {
                       id: "composition_figures_parallelepiped",
                       type: NODE_TYPES.CARD,
                       title: "Параллелепипед",
@@ -638,6 +644,12 @@ export const CONTENT_TREE = {
                       type: NODE_TYPES.CARD,
                       title: "Цилиндр",
                       ref: "figure_cylinder"
+                    },
+                    {
+                      id: "composition_figures_cone",
+                      type: NODE_TYPES.CARD,
+                      title: "Конус",
+                      ref: "figure_cone"
                     },
                     {
                       id: "composition_figures_round_plate",

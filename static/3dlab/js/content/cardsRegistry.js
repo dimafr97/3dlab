@@ -4,6 +4,36 @@ import { BLOCKS, SUBBLOCKS, CONTENT_TYPES } from "./contentTypes.js";
 import { VIEWER_PROFILES } from "./viewerProfiles.js";
 
 export const CARDS = {
+  figure_cube: {
+    id: "figure_cube",
+    title: "Куб",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "cube" }]
+          }
+        }
+      }
+    }
+  },
+  figure_cone: {
+    id: "figure_cone",
+    title: "Конус",
+    viewerProfile: VIEWER_PROFILES.FIGURE,
+    blocks: {
+      [BLOCKS.MODEL_3D]: {
+        subblocks: {
+          [SUBBLOCKS.MODEL_3D]: {
+            type: CONTENT_TYPES.MODEL,
+            items: [{ figureId: "cone" }]
+          }
+        }
+      }
+    }
+  },
   figure_square_plate: {
     id: "figure_square_plate",
     title: "Квадратная пластина",
