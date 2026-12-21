@@ -9,6 +9,8 @@ import { cachedFetch } from "./cache/cachedFetch.js";
 import { resolveAssetUrl } from "./assetUrl.js";
 import { createOutlinePass, OUTLINE_MASK_GLSL } from "./outlinePass.js";
 
+import { createFigureProjections } from "./figureProjections.js";
+
 let scene = null;
 let camera = null;
 let renderer = null;
@@ -16,6 +18,7 @@ let renderer = null;
 let currentModel = null;
 let endOrbit = null;
 let figureOutline = null;
+let figureProjections = null;
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
 let sceneLights = [];
@@ -144,6 +147,7 @@ cadLineMat.resolution.set(
   renderer.shadowMap.enabled = true;
 
   setupLights();
+  figureProjections = createFigureProjections(canvas);
   initControls(canvas);
 
 renderer.setAnimationLoop(() => {
@@ -156,7 +160,7 @@ renderer.setAnimationLoop(() => {
 
   if (insetBlendEnabled) {
     renderWithInsetBlend();  // ✅ всегда через композит, даже при 0 и 1
-  } else {
+  } else if (!figureProjections.render(renderer, scene, figureOutline)) {
     renderer.render(scene, camera);
     figureOutline?.render(renderer, scene, camera);
   }
@@ -174,7 +178,11 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 });
 }
 
-export function setModel(root, { outline = false, construction, endFocus, fitScale = 1 } = {}) {
+export function setFigureView(mode) {
+  figureProjections?.setMode(mode);
+}
+
+export function setModel(root, { outline = false, construction, endFocus, fitScale = 1, splitFront = false } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
@@ -183,6 +191,7 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
   endOrbit = null;
   scene.add(currentModel);
   setFigureOutline(outline ? root : null, construction);
+  figureProjections?.reset(outline ? root : null, splitFront);
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;
@@ -209,6 +218,7 @@ export function clearModel(options = {}) {
 
   endOrbit = null;
   setFigureOutline(null);
+  figureProjections?.reset();
   if (currentModel) {
     scene.remove(currentModel);
     currentModel = null;
@@ -1438,6 +1448,7 @@ export function setRoomsFlatMode(enabled, root = currentModel) {
 }
 
 function applyZoomDelta(delta) {
+  if (figureProjections?.zoom(delta)) return;
   const radius = endOrbit?.goalRadius ?? state.radius;
   const next = THREE.MathUtils.clamp(radius + delta, state.minRadius, state.maxRadius);
   if (endOrbit) endOrbit.goalRadius = next;
@@ -1460,7 +1471,7 @@ function initControls(canvas) {
   window.addEventListener("mouseup", () => dragging = false);
 
   window.addEventListener("mousemove", (e) => {
-    if (!dragging) return;
+    if (!dragging || figureProjections?.hasFixedCamera()) return;
 
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
@@ -1504,7 +1515,7 @@ canvas.addEventListener("wheel", (e) => {
     if (!touchMode) return;
     e.preventDefault();
 
-    if (touchMode === "rotate" && e.touches.length === 1) {
+    if (touchMode === "rotate" && e.touches.length === 1 && !figureProjections?.hasFixedCamera()) {
       const t = e.touches[0];
       const dx = t.clientX - lastX;
       const dy = t.clientY - lastY;

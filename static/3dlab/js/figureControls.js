@@ -1,6 +1,6 @@
 import { isolateRangeDrag, updateRangeFill } from "./rangeInput.js";
 
-export function initFigureControls() {
+export function initFigureControls(onViewChange) {
   const row = document.getElementById("figureProportionsRow");
   if (!row) return;
 
@@ -8,7 +8,22 @@ export function initFigureControls() {
   const presets = document.getElementById("figureScalePresets");
   const opacityRow = document.getElementById("figureOpacityRow");
   const opacitySlider = opacityRow?.querySelector("input");
+  const viewRow = document.getElementById("figureViewRow");
+  const viewButtons = Array.from(viewRow.querySelectorAll("button"));
   let figure = null;
+
+  function selectView(mode) {
+    for (const button of viewButtons) {
+      const active = button.dataset.figureView === mode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+    onViewChange(mode);
+  }
+
+  for (const button of viewButtons) {
+    button.addEventListener("click", () => selectView(button.dataset.figureView));
+  }
 
   function updateCurrentPreset() {
     const index = figure.presetIndex;
@@ -58,6 +73,8 @@ export function initFigureControls() {
       }));
       updateCurrentPreset();
       row.hidden = false;
+      viewRow.hidden = false;
+      selectView("perspective");
       if (opacitySlider) {
         opacitySlider.value = figure.opacity * 100;
         updateRangeFill(opacitySlider);
@@ -66,6 +83,8 @@ export function initFigureControls() {
     },
     hide() {
       row.hidden = true;
+      viewRow.hidden = true;
+      selectView("perspective");
       if (opacityRow) opacityRow.hidden = true;
       figure = null;
     }

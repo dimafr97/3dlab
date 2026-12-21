@@ -10,7 +10,8 @@ import {
   setModel as threeSetModel,
   clearModel as threeClearModel,
   resize as threeResize,
-  setNeutralLighting
+  setNeutralLighting,
+  setFigureView
 } from "./threeViewer.js";
 import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSchemeView } from "./scheme.js";
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
@@ -37,7 +38,7 @@ let archLoadSeq = 0;
 
 export function initViewer(refs) {
   dom = { ...refs };
-  figureControls = initFigureControls();
+  figureControls = initFigureControls(setFigureView);
 
   if (!dom.viewerToolbarEl) {
     dom.viewerToolbarEl = document.querySelector(".viewer-toolbar");
@@ -370,7 +371,8 @@ function openFigureModel(modelItem, card) {
     outline: true,
     construction: figure.construction,
     endFocus: figure.endFocus,
-    fitScale: figure.fitScale
+    fitScale: figure.fitScale,
+    splitFront: figure.splitFront
   });
   figureControls?.show(figure);
 }

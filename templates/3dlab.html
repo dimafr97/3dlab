@@ -441,6 +441,62 @@ body {
   }
 }
 
+.figure-view-row[hidden],
+.figure-split-views[hidden] {
+  display: none;
+}
+
+.figure-view-tabs {
+  grid-auto-columns: minmax(0, auto);
+  max-width: 100%;
+}
+
+.figure-view-tabs .tab-btn {
+  min-width: 0;
+  padding: 0 clamp(6px, 2.2vw, 14px);
+  height: 34px;
+  font-size: clamp(10px, 3.3vw, 13px);
+}
+
+.figure-view-tabs::before {
+  display: none;
+}
+
+.figure-view-tabs .tab-btn {
+  transition: none;
+}
+
+.figure-view-tabs .tab-btn.active {
+  background: linear-gradient(90deg, #fff, #9994ff) !important;
+}
+
+.figure-split-views {
+  position: absolute;
+  inset: auto 10px 62px;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  pointer-events: none;
+}
+
+.figure-split-pane {
+  position: relative;
+  min-height: 0;
+  border-top: 1px solid rgba(255,255,255,0.12);
+  color: #b7b7c0;
+  text-align: center;
+  font-size: 11px;
+  padding-top: 4px;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .figure-split-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
 /* Старую верхнюю nav-строку скрываем, она больше не нужна */
 .viewer-nav-row {
   display: none !important;
@@ -1282,6 +1338,14 @@ body.inset-mode #insetOpacityRow {
   <div class="viewer-tabs universal-subblocks" id="universalSubblocks"></div>
 </div>
 
+<div class="viewer-toolbar-row figure-view-row" id="figureViewRow" hidden>
+  <div class="viewer-tabs figure-view-tabs" role="group" aria-label="Режим просмотра фигуры">
+    <button class="btn tab-btn" type="button" data-figure-view="axonometry" aria-pressed="false">Аксонометрия</button>
+    <button class="btn tab-btn" type="button" data-figure-view="split" aria-pressed="false">Разделённый экран</button>
+    <button class="btn tab-btn active" type="button" data-figure-view="perspective" aria-pressed="true">Перспектива</button>
+  </div>
+</div>
+
 <!-- Старая nav-строка остаётся в DOM, но скрыта CSS.
      Пока не удаляем, чтобы не сломать JS на этом шаге. -->
 <div class="viewer-toolbar-row viewer-nav-row">
@@ -1308,6 +1372,11 @@ body.inset-mode #insetOpacityRow {
 
       <div class="viewer-main">
         <canvas id="canvas"></canvas>
+
+<div class="figure-split-views" id="figureSplitViews" hidden>
+  <div class="figure-split-pane" id="figureSideView">Вид сбоку</div>
+  <div class="figure-split-pane" id="figureSecondView">Вид сверху</div>
+</div>
 
 <div id="watermark" class="watermark"></div>
 
