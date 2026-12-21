@@ -565,7 +565,7 @@ export const CONTENT_TREE = {
                   id: "composition_figures_rectangular",
                   type: NODE_TYPES.CATEGORY,
                   title: "Прямоугольные тела",
-                  preview: new URL("../../images/figures/group-rectangular.webp", import.meta.url).href,
+                  preview: new URL("../../images/figures/group-rectangular.webp?v=2", import.meta.url).href,
                   desc: "Куб, параллелепипед, прямоугольная пластина и квадратная пластина",
                   children: [
                     {
@@ -599,7 +599,7 @@ export const CONTENT_TREE = {
                   id: "composition_figures_sharp",
                   type: NODE_TYPES.CATEGORY,
                   title: "Остроугольные тела",
-                  preview: new URL("../../images/figures/group-sharp.webp", import.meta.url).href,
+                  preview: new URL("../../images/figures/group-sharp.webp?v=2", import.meta.url).href,
                   desc: "Треугольная призма, пирамида, шестигранник, треугольная пластина и шестигранная пластина",
                   children: [
                     {
@@ -639,7 +639,7 @@ export const CONTENT_TREE = {
                   id: "composition_figures_revolution",
                   type: NODE_TYPES.CATEGORY,
                   title: "Тела вращения",
-                  preview: new URL("../../images/figures/group-revolution.webp", import.meta.url).href,
+                  preview: new URL("../../images/figures/group-revolution.webp?v=2", import.meta.url).href,
                   desc: "Цилиндр, конус и круглая пластина",
                   children: [
                     {
