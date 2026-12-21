@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function figureZoomMultiplier(delta) {
+function figureZoomMultiplier(delta) {
   return Math.exp(delta * 0.4);
 }
 
@@ -30,7 +30,7 @@ export function createFigureProjections(canvas, onViewportChange) {
   let mode = "perspective";
   const framingByMode = {
     axonometry: { zoom: 1, pan: new THREE.Vector3() },
-    split: { zoom: 1, pan: new THREE.Vector3() }
+    split: { zoom: 1 }
   };
   let root = null;
   let options = {};
@@ -43,7 +43,7 @@ export function createFigureProjections(canvas, onViewportChange) {
   const silhouetteScale = new THREE.Vector3();
   const sideCenter = new THREE.Vector3();
   const secondCenter = new THREE.Vector3();
-  let unitsPerPixel = 1;
+  let axonUnitsPerPixel = 1;
   const transform = new THREE.Matrix4();
   const localToView = new THREE.Matrix4();
   const vertex = new THREE.Vector3();
@@ -103,7 +103,7 @@ export function createFigureProjections(canvas, onViewportChange) {
     currentArrangement = null;
     for (const framing of Object.values(framingByMode)) {
       framing.zoom = 1;
-      framing.pan.set(0, 0, 0);
+      framing.pan?.set(0, 0, 0);
     }
     rotatedForTest = false;
     silhouetteScale.set(0, 0, 0);
@@ -154,18 +154,13 @@ export function createFigureProjections(canvas, onViewportChange) {
     return true;
   }
 
-  function pan(dx, dy, x, y) {
-    const framing = framingByMode[mode];
-    if (!framing) return false;
-    let activeCamera = axonCamera;
-    if (mode === "split") {
-      const second = secondPane.getBoundingClientRect();
-      activeCamera = x >= second.left && y >= second.top ? secondCamera : sideCamera;
-    }
-    panAxis.setFromMatrixColumn(activeCamera.matrixWorld, 0);
-    framing.pan.addScaledVector(panAxis, -dx * unitsPerPixel);
-    panAxis.setFromMatrixColumn(activeCamera.matrixWorld, 1);
-    framing.pan.addScaledVector(panAxis, dy * unitsPerPixel);
+  function pan(dx, dy) {
+    if (mode !== "axonometry") return false;
+    const { pan } = framingByMode.axonometry;
+    panAxis.setFromMatrixColumn(axonCamera.matrixWorld, 0);
+    pan.addScaledVector(panAxis, -dx * axonUnitsPerPixel);
+    panAxis.setFromMatrixColumn(axonCamera.matrixWorld, 1);
+    pan.addScaledVector(panAxis, dy * axonUnitsPerPixel);
     return true;
   }
 
@@ -233,8 +228,8 @@ export function createFigureProjections(canvas, onViewportChange) {
   function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel, outlineSlot = 0) {
     const { pan } = framingByMode[mode];
     const center = camera === sideCamera ? sideCenter : camera === secondCamera ? secondCenter : origin;
-    const centerX = center.x + panAxis.setFromMatrixColumn(camera.matrixWorld, 0).dot(pan);
-    const centerY = center.y + panAxis.setFromMatrixColumn(camera.matrixWorld, 1).dot(pan);
+    const centerX = center.x + (pan ? panAxis.setFromMatrixColumn(camera.matrixWorld, 0).dot(pan) : 0);
+    const centerY = center.y + (pan ? panAxis.setFromMatrixColumn(camera.matrixWorld, 1).dot(pan) : 0);
     camera.right = centerX + width * unitsPerPixel / 2;
     camera.left = centerX - width * unitsPerPixel / 2;
     camera.top = centerY + height * unitsPerPixel / 2;
@@ -253,8 +248,8 @@ export function createFigureProjections(canvas, onViewportChange) {
       // Keep the existing zoom calibration while drawing behind the controls.
       renderer.getSize(canvasSize);
       const referenceSize = Math.min(canvasSize.x, canvasSize.y - toolbarBottom - 62);
-      unitsPerPixel = diameter * 1.15 * framing.zoom / Math.max(2, referenceSize);
-      renderView(renderer, scene, outline, axonCamera, canvasSize.x, canvasSize.y, unitsPerPixel);
+      axonUnitsPerPixel = diameter * 1.15 * framing.zoom / Math.max(2, referenceSize);
+      renderView(renderer, scene, outline, axonCamera, canvasSize.x, canvasSize.y, axonUnitsPerPixel);
       return true;
     }
 
@@ -286,7 +281,7 @@ export function createFigureProjections(canvas, onViewportChange) {
     const referenceSize = currentArrangement
       ? Math.min((sideViewport.width + secondViewport.width) / 2, sideViewport.height, secondViewport.height)
       : Math.min(sideViewport.width, secondViewport.width, (sideViewport.height + secondViewport.height) / 2);
-    unitsPerPixel = diameter * 1.15 * framing.zoom / referenceSize;
+    const unitsPerPixel = diameter * 1.15 * framing.zoom / referenceSize;
     const differentSizes = sideViewport.width !== secondViewport.width || sideViewport.height !== secondViewport.height;
 
     renderer.getViewport(oldViewport);

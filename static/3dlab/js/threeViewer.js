@@ -9,7 +9,7 @@ import { cachedFetch } from "./cache/cachedFetch.js";
 import { resolveAssetUrl } from "./assetUrl.js";
 import { createOutlinePass, OUTLINE_MASK_GLSL } from "./outlinePass.js";
 
-import { createFigureProjections, figureZoomMultiplier } from "./figureProjections.js";
+import { createFigureProjections } from "./figureProjections.js";
 
 let scene = null;
 let camera = null;
@@ -19,8 +19,6 @@ let currentModel = null;
 let endOrbit = null;
 let figureOutline = null;
 let figureProjections = null;
-const figurePan = new THREE.Vector3();
-const panDirection = new THREE.Vector3();
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
 let sceneLights = [];
@@ -194,7 +192,6 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
 
   currentModel = root;
   endOrbit = null;
-  figurePan.set(0, 0, 0);
   scene.add(currentModel);
   setFigureOutline(outline ? root : null, construction);
   figureProjections?.reset(outline ? root : null, { splitLayoutScale, canTestSplitRotation });
@@ -223,7 +220,6 @@ export function clearModel(options = {}) {
   if (!scene) return;
 
   endOrbit = null;
-  figurePan.set(0, 0, 0);
   setFigureOutline(null);
   figureProjections?.reset();
   if (currentModel) {
@@ -502,9 +498,9 @@ function updateCameraPosition() {
   }
 
   const useTarget = roomsFlatMode || endOrbit;
-  const tx = (useTarget ? state.target.x : 0) + figurePan.x;
-  const ty = (useTarget ? state.target.y : 0) + figurePan.y;
-  const tz = (useTarget ? state.target.z : 0) + figurePan.z;
+  const tx = useTarget ? state.target.x : 0;
+  const ty = useTarget ? state.target.y : 0;
+  const tz = useTarget ? state.target.z : 0;
 
 camera.position.set(tx + x, ty + y, tz + z);
 
@@ -1469,37 +1465,23 @@ export function setRoomsFlatMode(enabled, root = currentModel) {
 function applyZoomDelta(delta) {
   if (figureProjections?.zoom(delta)) return;
   const radius = endOrbit?.goalRadius ?? state.radius;
-  const candidate = figureOutline && !endOrbit ? radius * figureZoomMultiplier(delta) : radius + delta;
-  const next = THREE.MathUtils.clamp(candidate, state.minRadius, state.maxRadius);
+  const speed = figureOutline ? 2 : 1;
+  const next = THREE.MathUtils.clamp(radius + delta * speed, state.minRadius, state.maxRadius);
   if (endOrbit) endOrbit.goalRadius = next;
   else state.radius = next;
 }
 
-function applyPanDelta(dx, dy, x, y) {
-  if (!figureOutline) return;
-  if (figureProjections.pan(dx, dy, x, y)) return;
-  const unitsPerPixel = 2 * state.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) /
-    renderer.domElement.clientHeight;
-  panDirection.setFromMatrixColumn(camera.matrixWorld, 0);
-  figurePan.addScaledVector(panDirection, -dx * unitsPerPixel);
-  panDirection.setFromMatrixColumn(camera.matrixWorld, 1);
-  figurePan.addScaledVector(panDirection, dy * unitsPerPixel);
-}
-
 function initControls(canvas) {
   let dragging = false;
-  let mousePanning = false;
   let lastX = 0, lastY = 0;
 
   let touchMode = null;
   let lastPinch = 0;
-  let panX = 0, panY = 0;
 
   canvas.addEventListener("mousedown", (e) => {
     dragging = true;
-    mousePanning = Boolean(figureOutline && (e.button === 1 || e.shiftKey || figureProjections.hasFixedCamera()));
-    panX = lastX = e.clientX;
-    panY = lastY = e.clientY;
+    lastX = e.clientX;
+    lastY = e.clientY;
   });
 
   window.addEventListener("mouseup", () => dragging = false);
@@ -1513,11 +1495,10 @@ function initControls(canvas) {
     lastX = e.clientX;
     lastY = e.clientY;
 
-    if (mousePanning) {
-      applyPanDelta(dx, dy, panX, panY);
+    if (figureProjections?.hasFixedCamera()) {
+      figureProjections.pan(dx, dy);
       return;
     }
-    if (figureProjections?.hasFixedCamera()) return;
 
 const rotSpeed = 0.005;
 
@@ -1543,15 +1524,15 @@ canvas.addEventListener("wheel", (e) => {
 
     if (e.touches.length === 1) {
       touchMode = "rotate";
-      panX = lastX = e.touches[0].clientX;
-      panY = lastY = e.touches[0].clientY;
+      lastX = e.touches[0].clientX;
+      lastY = e.touches[0].clientY;
     } else if (e.touches.length === 2) {
       touchMode = "zoom";
       const first = e.touches[0];
       const second = e.touches[1];
       lastPinch = pinch(first, second);
-      panX = lastX = (first.clientX + second.clientX) / 2;
-      panY = lastY = (first.clientY + second.clientY) / 2;
+      lastX = (first.clientX + second.clientX) / 2;
+      lastY = (first.clientY + second.clientY) / 2;
     }
   }, { passive: false });
 
@@ -1568,7 +1549,7 @@ canvas.addEventListener("wheel", (e) => {
       lastY = t.clientY;
 
       if (figureProjections?.hasFixedCamera()) {
-        applyPanDelta(dx, dy, panX, panY);
+        figureProjections.pan(dx, dy);
         return;
       }
 
@@ -1590,7 +1571,7 @@ if (touchMode === "zoom" && e.touches.length === 2) {
   const delta = (lastPinch - dist) * (roomsFlatMode ? 0.0015 : 0.01);
   const x = (first.clientX + second.clientX) / 2;
   const y = (first.clientY + second.clientY) / 2;
-  applyPanDelta(x - lastX, y - lastY, panX, panY);
+  figureProjections?.pan(x - lastX, y - lastY);
   lastPinch = dist;
   lastX = x;
   lastY = y;
