@@ -4,7 +4,7 @@ export function figureZoomMultiplier(delta) {
   return Math.exp(delta * 0.4);
 }
 
-export function createFigureProjections(canvas, framing, onViewportChange) {
+export function createFigureProjections(canvas, onViewportChange) {
   const wrapper = canvas.closest(".viewer-wrapper");
   const toolbar = wrapper.querySelector(".viewer-toolbar");
   const layout = document.getElementById("figureSplitViews");
@@ -28,6 +28,10 @@ export function createFigureProjections(canvas, framing, onViewportChange) {
   const oldScissor = new THREE.Vector4();
   let diameter = 1;
   let mode = "perspective";
+  const framingByMode = {
+    axonometry: { zoom: 1, pan: new THREE.Vector3() },
+    split: { zoom: 1, pan: new THREE.Vector3() }
+  };
   let root = null;
   let options = {};
   let layoutSize = { width: 0, height: 0 };
@@ -97,6 +101,10 @@ export function createFigureProjections(canvas, framing, onViewportChange) {
     options = nextOptions;
     measurementsValid = false;
     currentArrangement = null;
+    for (const framing of Object.values(framingByMode)) {
+      framing.zoom = 1;
+      framing.pan.set(0, 0, 0);
+    }
     rotatedForTest = false;
     silhouetteScale.set(0, 0, 0);
     rotateButton.hidden = !options.canTestSplitRotation;
@@ -139,8 +147,16 @@ export function createFigureProjections(canvas, framing, onViewportChange) {
     rotateButton.setAttribute("aria-pressed", String(rotatedForTest));
   });
 
+  function zoom(delta) {
+    const framing = framingByMode[mode];
+    if (!framing) return false;
+    framing.zoom = THREE.MathUtils.clamp(framing.zoom * figureZoomMultiplier(delta), 0.4, 8);
+    return true;
+  }
+
   function pan(dx, dy, x, y) {
-    if (mode === "perspective") return false;
+    const framing = framingByMode[mode];
+    if (!framing) return false;
     let activeCamera = axonCamera;
     if (mode === "split") {
       const second = secondPane.getBoundingClientRect();
@@ -215,9 +231,10 @@ export function createFigureProjections(canvas, framing, onViewportChange) {
   }
 
   function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel, outlineSlot = 0) {
+    const { pan } = framingByMode[mode];
     const center = camera === sideCamera ? sideCenter : camera === secondCamera ? secondCenter : origin;
-    const centerX = center.x + panAxis.setFromMatrixColumn(camera.matrixWorld, 0).dot(framing.pan);
-    const centerY = center.y + panAxis.setFromMatrixColumn(camera.matrixWorld, 1).dot(framing.pan);
+    const centerX = center.x + panAxis.setFromMatrixColumn(camera.matrixWorld, 0).dot(pan);
+    const centerY = center.y + panAxis.setFromMatrixColumn(camera.matrixWorld, 1).dot(pan);
     camera.right = centerX + width * unitsPerPixel / 2;
     camera.left = centerX - width * unitsPerPixel / 2;
     camera.top = centerY + height * unitsPerPixel / 2;
@@ -228,7 +245,8 @@ export function createFigureProjections(canvas, framing, onViewportChange) {
   }
 
   function render(renderer, scene, outline) {
-    if (mode === "perspective") return false;
+    const framing = framingByMode[mode];
+    if (!framing) return false;
 
     const toolbarBottom = toolbar.offsetTop + toolbar.offsetHeight + 4;
     if (mode === "axonometry") {
@@ -292,5 +310,5 @@ export function createFigureProjections(canvas, framing, onViewportChange) {
     return true;
   }
 
-  return { reset, setMode, pan, render, isSplit: () => mode === "split", hasFixedCamera: () => mode !== "perspective" };
+  return { reset, setMode, zoom, pan, render, isSplit: () => mode === "split", hasFixedCamera: () => mode !== "perspective" };
 }

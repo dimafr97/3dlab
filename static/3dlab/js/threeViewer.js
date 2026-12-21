@@ -19,8 +19,7 @@ let currentModel = null;
 let endOrbit = null;
 let figureOutline = null;
 let figureProjections = null;
-const figureFraming = { zoom: 1, pan: new THREE.Vector3() };
-let figureOverviewRadius = 1;
+const figurePan = new THREE.Vector3();
 const panDirection = new THREE.Vector3();
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
@@ -150,7 +149,7 @@ cadLineMat.resolution.set(
   renderer.shadowMap.enabled = true;
 
   setupLights();
-  figureProjections = createFigureProjections(canvas, figureFraming, resize);
+  figureProjections = createFigureProjections(canvas, resize);
   new ResizeObserver(() => {
     if (figureProjections.isSplit()) resize();
   }).observe(canvas.parentElement);
@@ -195,8 +194,7 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
 
   currentModel = root;
   endOrbit = null;
-  figureFraming.pan.set(0, 0, 0);
-  figureFraming.zoom = 1;
+  figurePan.set(0, 0, 0);
   scene.add(currentModel);
   setFigureOutline(outline ? root : null, construction);
   figureProjections?.reset(outline ? root : null, { splitLayoutScale, canTestSplitRotation });
@@ -211,7 +209,6 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
   } else {
     fitCameraToModel(root, fitScale);
     if (endFocus) setupEndOrbit(root, endFocus);
-    if (outline) figureOverviewRadius = state.radius;
   }
 }
 
@@ -226,8 +223,7 @@ export function clearModel(options = {}) {
   if (!scene) return;
 
   endOrbit = null;
-  figureFraming.pan.set(0, 0, 0);
-  figureFraming.zoom = 1;
+  figurePan.set(0, 0, 0);
   setFigureOutline(null);
   figureProjections?.reset();
   if (currentModel) {
@@ -506,9 +502,9 @@ function updateCameraPosition() {
   }
 
   const useTarget = roomsFlatMode || endOrbit;
-  const tx = (useTarget ? state.target.x : 0) + figureFraming.pan.x;
-  const ty = (useTarget ? state.target.y : 0) + figureFraming.pan.y;
-  const tz = (useTarget ? state.target.z : 0) + figureFraming.pan.z;
+  const tx = (useTarget ? state.target.x : 0) + figurePan.x;
+  const ty = (useTarget ? state.target.y : 0) + figurePan.y;
+  const tz = (useTarget ? state.target.z : 0) + figurePan.z;
 
 camera.position.set(tx + x, ty + y, tz + z);
 
@@ -1471,11 +1467,10 @@ export function setRoomsFlatMode(enabled, root = currentModel) {
 }
 
 function applyZoomDelta(delta) {
+  if (figureProjections?.zoom(delta)) return;
   const radius = endOrbit?.goalRadius ?? state.radius;
-  const useRelativeZoom = figureOutline && (!endOrbit || figureProjections.hasFixedCamera());
-  const candidate = useRelativeZoom ? radius * figureZoomMultiplier(delta) : radius + delta;
+  const candidate = figureOutline && !endOrbit ? radius * figureZoomMultiplier(delta) : radius + delta;
   const next = THREE.MathUtils.clamp(candidate, state.minRadius, state.maxRadius);
-  if (figureOutline) figureFraming.zoom = next / figureOverviewRadius;
   if (endOrbit) endOrbit.goalRadius = next;
   else state.radius = next;
 }
@@ -1486,9 +1481,9 @@ function applyPanDelta(dx, dy, x, y) {
   const unitsPerPixel = 2 * state.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) /
     renderer.domElement.clientHeight;
   panDirection.setFromMatrixColumn(camera.matrixWorld, 0);
-  figureFraming.pan.addScaledVector(panDirection, -dx * unitsPerPixel);
+  figurePan.addScaledVector(panDirection, -dx * unitsPerPixel);
   panDirection.setFromMatrixColumn(camera.matrixWorld, 1);
-  figureFraming.pan.addScaledVector(panDirection, dy * unitsPerPixel);
+  figurePan.addScaledVector(panDirection, dy * unitsPerPixel);
 }
 
 function initControls(canvas) {
