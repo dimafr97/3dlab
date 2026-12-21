@@ -1,11 +1,14 @@
 // js/universalViewer.js
 
 import {
+  BLOCKS,
+  SUBBLOCKS,
   BLOCK_ORDER,
   BLOCK_LABELS,
   SUBBLOCK_ORDER,
   SUBBLOCK_LABELS
 } from "./content/contentTypes.js";
+import { VIEWER_PROFILES } from "./content/viewerProfiles.js";
 import { setVideoList } from "./video.js";
 import { setSchemeImages } from "./scheme.js";
 import { renderUniversalContent } from "./universalRenderer.js";
@@ -14,6 +17,12 @@ let currentCard = null;
 
 let activeBlockId = null;
 let activeSubblockId = null;
+
+const FIGURE_VIEWS = [
+  ["axonometry", "Аксонометрия"],
+  ["split", "Разделённый экран"],
+  ["perspective", "Перспектива"]
+];
 
 function getAvailableBlocks(card) {
   if (!card || !card.blocks) return [];
@@ -35,11 +44,14 @@ function getAvailableSubblocks(block) {
 
   return SUBBLOCK_ORDER
     .filter((subblockId) => block.subblocks[subblockId])
-    .map((subblockId) => ({
-      id: subblockId,
-      label: SUBBLOCK_LABELS[subblockId] || subblockId,
-      ...block.subblocks[subblockId]
-    }));
+    .flatMap((subblockId) => {
+      const content = block.subblocks[subblockId];
+      if (currentCard?.viewerProfile === VIEWER_PROFILES.FIGURE &&
+          block.id === BLOCKS.MODEL_3D && subblockId === SUBBLOCKS.MODEL_3D) {
+        return FIGURE_VIEWS.map(([id, label]) => ({ ...content, id, label, figureView: id }));
+      }
+      return [{ id: subblockId, label: SUBBLOCK_LABELS[subblockId] || subblockId, ...content }];
+    });
 }
 
 function getActiveBlock() {
@@ -53,6 +65,10 @@ function getActiveSubblock() {
   return subblocks.find((subblock) => subblock.id === activeSubblockId) || subblocks[0] || null;
 }
 
+function getDefaultSubblockId(subblocks) {
+  return subblocks.find(({ figureView }) => figureView === "perspective")?.id ?? subblocks[0]?.id ?? null;
+}
+
 function chooseStartState(card) {
   const blocks = getAvailableBlocks(card);
   const firstBlock = blocks[0] || null;
@@ -60,14 +76,18 @@ function chooseStartState(card) {
   activeBlockId = firstBlock?.id || null;
 
   const subblocks = getAvailableSubblocks(firstBlock);
-  activeSubblockId = subblocks[0]?.id || null;
+  activeSubblockId = getDefaultSubblockId(subblocks);
 }
 
-function renderButton({ id, label, active, onClick }) {
+function renderButton({ label, active, onClick, figureView }) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "btn tab-btn";
   btn.textContent = label;
+  if (figureView) {
+    btn.dataset.figureView = figureView;
+    btn.setAttribute("aria-pressed", String(active));
+  }
 
   if (active) btn.classList.add("active");
 
@@ -104,12 +124,14 @@ function renderPanels() {
 
   if (dom.subblocksEl) {
     dom.subblocksEl.innerHTML = "";
+    dom.subblocksEl.classList.toggle("figure-subblocks", subblocks.some(({ figureView }) => figureView));
 
     subblocks.forEach((subblock) => {
       dom.subblocksEl.appendChild(
         renderButton({
           id: subblock.id,
           label: subblock.label,
+          figureView: subblock.figureView,
           active: subblock.id === activeSubblockId,
           onClick: () => switchSubblock(subblock.id)
         })
@@ -158,7 +180,7 @@ export function switchBlock(blockId) {
   activeBlockId = blockId;
 
   const subblocks = getAvailableSubblocks(nextBlock);
-  activeSubblockId = subblocks[0]?.id || null;
+  activeSubblockId = getDefaultSubblockId(subblocks);
 
   renderPanels();
   syncLegacyTabs();
@@ -185,6 +207,10 @@ function syncLegacyTabs() {
   const activeSubblock = getActiveSubblock();
 
   if (!activeBlock || !activeSubblock) return;
+  if (activeSubblock.figureView) {
+    syncUniversalContent();
+    return;
+  }
 
   const subblockMap = {
     "3d": dom.tab3dBtn,

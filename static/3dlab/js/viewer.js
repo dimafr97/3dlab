@@ -38,7 +38,7 @@ let archLoadSeq = 0;
 
 export function initViewer(refs) {
   dom = { ...refs };
-  figureControls = initFigureControls(setFigureView);
+  figureControls = initFigureControls();
 
   if (!dom.viewerToolbarEl) {
     dom.viewerToolbarEl = document.querySelector(".viewer-toolbar");
@@ -353,8 +353,11 @@ function openUniversalArch(modelItem, card) {
   startModelLoading(meta);
 }
 
-function openFigureModel(modelItem, card) {
-  if (activeFigure?.cardId === card.id) return;
+function openFigureModel(modelItem, card, view = "perspective") {
+  if (activeFigure?.cardId === card.id) {
+    setFigureView(view);
+    return;
+  }
 
   const figure = createFigure(modelItem?.figureId);
   if (!figure) return;
@@ -375,6 +378,7 @@ function openFigureModel(modelItem, card) {
     splitFront: figure.splitFront
   });
   figureControls?.show(figure);
+  setFigureView(view);
 }
 
 function clearFigure() {

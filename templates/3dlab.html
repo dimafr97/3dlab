@@ -441,33 +441,20 @@ body {
   }
 }
 
-.figure-view-row[hidden],
 .figure-split-views[hidden] {
   display: none;
 }
 
-.figure-view-tabs {
-  grid-auto-columns: minmax(0, auto);
-  max-width: 100%;
+.viewer-tabs.universal-subblocks.figure-subblocks {
+  max-width: min(calc(100vw - 20px), 520px) !important;
+  grid-auto-columns: minmax(0, auto) !important;
 }
 
-.figure-view-tabs .tab-btn {
-  min-width: 0;
-  padding: 0 clamp(6px, 2.2vw, 14px);
-  height: 34px;
-  font-size: clamp(10px, 3.3vw, 13px);
-}
-
-.figure-view-tabs::before {
-  display: none;
-}
-
-.figure-view-tabs .tab-btn {
-  transition: none;
-}
-
-.figure-view-tabs .tab-btn.active {
-  background: linear-gradient(90deg, #fff, #9994ff) !important;
+@media (max-width: 380px) {
+  .viewer-tabs.universal-subblocks.figure-subblocks .tab-btn {
+    min-width: 0 !important;
+    padding: 0 7px !important;
+  }
 }
 
 .figure-split-views {
@@ -1336,14 +1323,6 @@ body.inset-mode #insetOpacityRow {
 
 <div class="viewer-toolbar-row universal-subblocks-row" id="universalSubblocksRow" style="display:none;">
   <div class="viewer-tabs universal-subblocks" id="universalSubblocks"></div>
-</div>
-
-<div class="viewer-toolbar-row figure-view-row" id="figureViewRow" hidden>
-  <div class="viewer-tabs figure-view-tabs" role="group" aria-label="Режим просмотра фигуры">
-    <button class="btn tab-btn" type="button" data-figure-view="axonometry" aria-pressed="false">Аксонометрия</button>
-    <button class="btn tab-btn" type="button" data-figure-view="split" aria-pressed="false">Разделённый экран</button>
-    <button class="btn tab-btn active" type="button" data-figure-view="perspective" aria-pressed="true">Перспектива</button>
-  </div>
 </div>
 
 <!-- Старая nav-строка остаётся в DOM, но скрыта CSS.
