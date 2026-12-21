@@ -3,10 +3,13 @@
 import { BLOCKS, SUBBLOCKS, CONTENT_TYPES } from "./contentTypes.js";
 import { VIEWER_PROFILES } from "./viewerProfiles.js";
 
+const figureCover = (name) => new URL(`../../images/figures/${name}.webp`, import.meta.url).href;
+
 export const CARDS = {
   figure_cube: {
     id: "figure_cube",
     title: "Куб",
+    preview: figureCover("cube"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -22,6 +25,7 @@ export const CARDS = {
   figure_cone: {
     id: "figure_cone",
     title: "Конус",
+    preview: figureCover("cone"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -37,6 +41,7 @@ export const CARDS = {
   figure_square_plate: {
     id: "figure_square_plate",
     title: "Квадратная пластина",
+    preview: figureCover("square_plate"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -52,6 +57,7 @@ export const CARDS = {
   figure_rectangular_plate: {
     id: "figure_rectangular_plate",
     title: "Прямоугольная пластина",
+    preview: figureCover("rectangular_plate"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -67,6 +73,7 @@ export const CARDS = {
   figure_round_plate: {
     id: "figure_round_plate",
     title: "Круглая пластина",
+    preview: figureCover("round_plate"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -82,6 +89,7 @@ export const CARDS = {
   figure_hexagonal_prism: {
     id: "figure_hexagonal_prism",
     title: "Шестигранная призма",
+    preview: figureCover("hexagonal_prism"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -97,6 +105,7 @@ export const CARDS = {
   figure_triangular_plate: {
     id: "figure_triangular_plate",
     title: "Треугольная пластина",
+    preview: figureCover("triangular_plate"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -112,6 +121,7 @@ export const CARDS = {
   figure_hexagonal_plate: {
     id: "figure_hexagonal_plate",
     title: "Шестигранная пластина",
+    preview: figureCover("hexagonal_plate"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -127,6 +137,7 @@ export const CARDS = {
   figure_triangular_prism: {
     id: "figure_triangular_prism",
     title: "Треугольная призма",
+    preview: figureCover("triangular_prism"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -142,6 +153,7 @@ export const CARDS = {
   figure_pyramid: {
     id: "figure_pyramid",
     title: "Пирамида",
+    preview: figureCover("pyramid"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -157,6 +169,7 @@ export const CARDS = {
   figure_parallelepiped: {
     id: "figure_parallelepiped",
     title: "Параллелепипед",
+    preview: figureCover("parallelepiped"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
@@ -172,6 +185,7 @@ export const CARDS = {
   figure_cylinder: {
     id: "figure_cylinder",
     title: "Цилиндр",
+    preview: figureCover("cylinder"),
     viewerProfile: VIEWER_PROFILES.FIGURE,
     blocks: {
       [BLOCKS.MODEL_3D]: {
