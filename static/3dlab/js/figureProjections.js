@@ -11,6 +11,7 @@ export function createFigureProjections(canvas) {
   const sideCamera = axonCamera.clone();
   const secondCamera = axonCamera.clone();
 
+  const canvasSize = new THREE.Vector2();
   const oldViewport = new THREE.Vector4();
   const oldScissor = new THREE.Vector4();
   let diameter = 1;
@@ -57,11 +58,30 @@ export function createFigureProjections(canvas) {
     return true;
   }
 
+  function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel) {
+    camera.right = width * unitsPerPixel / 2;
+    camera.left = -camera.right;
+    camera.top = height * unitsPerPixel / 2;
+    camera.bottom = -camera.top;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    outline?.render(renderer, scene, camera);
+  }
+
   function render(renderer, scene, outline) {
     if (mode === "perspective") return false;
 
-    const canvasRect = canvas.getBoundingClientRect();
     const toolbarBottom = toolbar.offsetTop + toolbar.offsetHeight + 4;
+    if (mode === "axonometry") {
+      // Keep the existing zoom calibration while drawing behind the controls.
+      renderer.getSize(canvasSize);
+      const referenceSize = Math.min(canvasSize.x, canvasSize.y - toolbarBottom - 62);
+      const unitsPerPixel = diameter * 1.15 * zoomFactor / Math.max(2, referenceSize);
+      renderView(renderer, scene, outline, axonCamera, canvasSize.x, canvasSize.y, unitsPerPixel);
+      return true;
+    }
+
+    const canvasRect = canvas.getBoundingClientRect();
     if (layout.style.top !== `${toolbarBottom}px`) layout.style.top = `${toolbarBottom}px`;
 
     const viewport = (rect, labelHeight = 0) => {
@@ -73,14 +93,10 @@ export function createFigureProjections(canvas) {
         height: Math.round(canvasRect.bottom - rect.top - labelHeight) - y
       };
     };
-    const views = mode === "split" ? [
+    const views = [
       [sideCamera, viewport(sidePane.getBoundingClientRect(), 22)],
       [secondCamera, viewport(secondPane.getBoundingClientRect(), 22)],
-    ] : [[axonCamera, {
-      x: 0, y: 62,
-      width: Math.round(canvasRect.width),
-      height: Math.round(canvasRect.height) - toolbarBottom - 62,
-    }]];
+    ];
     // Equal viewports keep a common projection scale and reuse the same outline target.
     const width = Math.min(...views.map(([, pane]) => pane.width));
     const height = Math.min(...views.map(([, pane]) => pane.height));
@@ -97,15 +113,9 @@ export function createFigureProjections(canvas) {
       renderer.clear();
       renderer.setScissorTest(true);
       for (const [viewCamera, { x, y }] of views) {
-        viewCamera.right = width * unitsPerPixel / 2;
-        viewCamera.left = -viewCamera.right;
-        viewCamera.top = height * unitsPerPixel / 2;
-        viewCamera.bottom = -viewCamera.top;
-        viewCamera.updateProjectionMatrix();
         renderer.setViewport(x, y, width, height);
         renderer.setScissor(x, y, width, height);
-        renderer.render(scene, viewCamera);
-        outline?.render(renderer, scene, viewCamera);
+        renderView(renderer, scene, outline, viewCamera, width, height, unitsPerPixel);
       }
     } finally {
       renderer.setViewport(oldViewport);

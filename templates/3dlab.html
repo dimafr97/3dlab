@@ -470,17 +470,50 @@ body {
 .figure-split-pane {
   position: relative;
   min-height: 0;
-  border-top: 1px solid rgba(255,255,255,0.12);
   color: #b7b7c0;
   text-align: center;
   font-size: 11px;
   padding-top: 4px;
 }
 
+.figure-split-pane::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(18px, 5vh, 32px);
+  pointer-events: none;
+}
+
+#figureSideView::after {
+  bottom: 0;
+  background: linear-gradient(to bottom, transparent, #050506);
+}
+
+#figureSecondView::after {
+  top: 22px;
+  background: linear-gradient(to top, transparent, #050506);
+}
+
 @media (min-aspect-ratio: 1/1) {
   .figure-split-views {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  .figure-split-pane::after {
+    width: clamp(18px, 4vw, 32px);
+    height: auto;
+  }
+
+  #figureSideView::after {
+    inset: 22px 0 0 auto;
+    background: linear-gradient(to right, transparent, #050506);
+  }
+
+  #figureSecondView::after {
+    inset: 22px auto 0 0;
+    background: linear-gradient(to left, transparent, #050506);
   }
 }
 
