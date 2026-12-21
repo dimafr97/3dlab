@@ -77,7 +77,7 @@ const FIGURES = {
   },
   parallelepiped: {
     length: 2,
-    ratioDenominators: [6, 3, 2, 1.5, 1],
+    ratioDenominators: [6, 3, 2, 1.5],
     initialDenominator: 2,
     ratioLabel: "Соотношение ширины основания к длине",
     getDimensions: (width, length) => ({ width, height: width, length }),
@@ -108,8 +108,8 @@ const FIGURES = {
   rectangularPlate: {
     length: 2,
     referenceSize: 1,
-    ratioDenominators: [4, 2, 4 / 3],
-    ratioLabels: ["1:4", "1:2", "3:4"],
+    ratioDenominators: [8, 4, 2, 4 / 3],
+    ratioLabels: ["1:8", "1:4", "1:2", "3:4"],
     initialDenominator: 2,
     ratioLabel: "Соотношение глубины торца к его высоте",
     yaw: Math.PI / 8,
