@@ -559,6 +559,7 @@ export const CONTENT_TREE = {
               type: NODE_TYPES.CATEGORY,
               title: "Фигуры",
               desc: "Теория по построению фигур",
+              preview: new URL("../../images/figures/section-figures.webp", import.meta.url).href,
 
               children: [
                 {
