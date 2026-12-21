@@ -121,7 +121,6 @@ const FIGURES = {
   },
   roundPlate: {
     ...PLATE_SCALE,
-    splitTopLarger: true,
     roll: 0,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
@@ -130,7 +129,6 @@ const FIGURES = {
   },
   squarePlate: {
     ...PLATE_SCALE,
-    splitTopLarger: true,
     roll: 0,
     ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
     getDimensions: (side, height) => ({ side, height }),
@@ -158,7 +156,7 @@ export function createFigure(figureId) {
 
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
-    fitScale = 1, splitFront = false, splitTopLarger = false,
+    fitScale = 1, splitFront = false,
     getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8, roll = -Math.PI / 2,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
@@ -169,6 +167,14 @@ export function createFigure(figureId) {
   const initialIndex = scaleFactors ? 0 : ratioDenominators.indexOf(initialDenominator);
   const baseSizeForPreset = (value) => scaleFactors ? referenceSize * value : referenceSize / value;
   const initialBaseSize = baseSizeForPreset(presetValues[initialIndex]);
+  const applyScale = (scale, baseSize) => {
+    const factor = baseSize / initialBaseSize;
+    if (scaleFactors) scale.setScalar(factor);
+    else scaleBase(scale, factor);
+  };
+  const splitLayoutScale = new THREE.Vector3();
+  applyScale(splitLayoutScale, baseSizeForPreset(presetValues[Math.floor((presetValues.length - 1) / 2)]));
+
   let dimensions = getDimensions(initialBaseSize, length, referenceSize);
   let presetIndex = initialIndex;
 
@@ -188,7 +194,8 @@ export function createFigure(figureId) {
     root,
     fitScale,
     splitFront,
-    splitTopLarger,
+    splitLayoutScale,
+    canTestSplitRotation: figureId === "cylinder",
     endFocus: zoomToEnd
       ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
       : undefined,
@@ -222,12 +229,7 @@ export function createFigure(figureId) {
       if (!Number.isFinite(value) || value <= 0) return;
 
       const baseSize = baseSizeForPreset(value);
-      const baseScale = baseSize / initialBaseSize;
-      if (scaleFactors) {
-        root.scale.setScalar(baseScale);
-      } else {
-        scaleBase(root.scale, baseScale);
-      }
+      applyScale(root.scale, baseSize);
       dimensions = getDimensions(baseSize, length, referenceSize);
       presetIndex = index;
     },

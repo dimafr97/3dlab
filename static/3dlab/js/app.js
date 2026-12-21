@@ -706,8 +706,10 @@ function openTreeCard(node) {
     return;
   }
 
-  if (card?.viewerProfile === VIEWER_PROFILES.FIGURE || viewer.isFigureOpen()) {
+  const isFigureCard = card?.viewerProfile === VIEWER_PROFILES.FIGURE;
+  if (isFigureCard || viewer.isFigureOpen()) {
     resetAllViewersToGallery();
+    setBreadcrumbSection(isFigureCard ? card.title : currentNode.title);
   }
 
   // ============================================================

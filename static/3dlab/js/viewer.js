@@ -364,7 +364,7 @@ function openFigureModel(modelItem, card, view = "perspective") {
 
   clearFigure();
   activeFigure = { cardId: card.id, figure };
-  dom.modelLabelEl.textContent = card.title;
+  dom.viewerWrapperEl.classList.add("figure-card-open");
   hideGallery();
   showViewer();
   hideLoading();
@@ -376,7 +376,8 @@ function openFigureModel(modelItem, card, view = "perspective") {
     endFocus: figure.endFocus,
     fitScale: figure.fitScale,
     splitFront: figure.splitFront,
-    splitTopLarger: figure.splitTopLarger
+    splitLayoutScale: figure.splitLayoutScale,
+    canTestSplitRotation: figure.canTestSplitRotation
   });
   figureControls?.show(figure);
   setFigureView(view);
@@ -385,6 +386,7 @@ function openFigureModel(modelItem, card, view = "perspective") {
 function clearFigure() {
   if (!activeFigure) return;
   setNeutralLighting(false);
+  dom.viewerWrapperEl.classList.remove("figure-card-open");
   figureControls?.hide();
   activeFigure.figure.root.removeFromParent();
   activeFigure.figure.dispose();

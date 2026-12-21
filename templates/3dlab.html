@@ -457,6 +457,15 @@ body {
   }
 }
 
+.viewer-wrapper.figure-card-open .viewer-model-row {
+  display: none;
+}
+
+.figure-split-active #canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
 .figure-split-active .universal-blocks-row,
 .figure-split-active .viewer-bottom-nav {
   display: none !important;
@@ -467,12 +476,8 @@ body {
   inset: auto 0 0;
   z-index: 1;
   display: grid;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: var(--figure-split-first, 50%) minmax(0, 1fr);
   pointer-events: none;
-}
-
-.figure-split-views.figure-split-top-larger {
-  grid-template-rows: minmax(0, 32fr) minmax(0, 68fr);
 }
 
 .figure-split-pane {
@@ -499,18 +504,34 @@ body {
   border-top: 1px solid rgba(255,255,255,0.65);
 }
 
-@media (min-aspect-ratio: 1/1) {
-  .figure-split-views,
-  .figure-split-views.figure-split-top-larger {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-  }
+.figure-split-views.figure-split-columns {
+  grid-template-columns: var(--figure-split-first, 50%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
 
-  #figureSecondView::before {
-    inset: 0 auto 0 0;
-    border-top: 0;
-    border-left: 1px solid rgba(255,255,255,0.65);
-  }
+.figure-split-columns #figureSecondView::before {
+  inset: 0 auto 0 0;
+  border-top: 0;
+  border-left: 1px solid rgba(255,255,255,0.65);
+}
+
+.figure-split-rotate-test {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid rgba(255,255,255,0.28);
+  border-radius: 6px;
+  background: rgba(5,5,6,0.85);
+  color: #eee;
+  font: inherit;
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.figure-split-rotate-test[aria-pressed="true"] {
+  border-color: #ef9bcc;
 }
 
 /* Старую верхнюю nav-строку скрываем, она больше не нужна */
@@ -1382,7 +1403,10 @@ body.inset-mode #insetOpacityRow {
         <canvas id="canvas"></canvas>
 
 <div class="figure-split-views" id="figureSplitViews" hidden>
-  <div class="figure-split-pane" id="figureSideView"><span>Вид сбоку</span></div>
+  <div class="figure-split-pane" id="figureSideView">
+    <span>Вид сбоку</span>
+    <button class="figure-split-rotate-test" id="figureSplitRotateTest" type="button" aria-pressed="false" aria-label="Повернуть цилиндр на 90 градусов" hidden>↻ 90°</button>
+  </div>
   <div class="figure-split-pane" id="figureSecondView"><span>Вид сверху</span></div>
 </div>
 
