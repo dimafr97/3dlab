@@ -182,7 +182,7 @@ export function setFigureView(mode) {
   figureProjections?.setMode(mode);
 }
 
-export function setModel(root, { outline = false, construction, endFocus, fitScale = 1, splitFront = false } = {}) {
+export function setModel(root, { outline = false, construction, endFocus, fitScale = 1, splitFront = false, splitTopLarger = false } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
@@ -191,7 +191,7 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
   endOrbit = null;
   scene.add(currentModel);
   setFigureOutline(outline ? root : null, construction);
-  figureProjections?.reset(outline ? root : null, splitFront);
+  figureProjections?.reset(outline ? root : null, { splitFront, splitTopLarger });
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;

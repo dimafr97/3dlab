@@ -121,6 +121,7 @@ const FIGURES = {
   },
   roundPlate: {
     ...PLATE_SCALE,
+    splitTopLarger: true,
     roll: 0,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
@@ -129,6 +130,7 @@ const FIGURES = {
   },
   squarePlate: {
     ...PLATE_SCALE,
+    splitTopLarger: true,
     roll: 0,
     ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
     getDimensions: (side, height) => ({ side, height }),
@@ -156,7 +158,7 @@ export function createFigure(figureId) {
 
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
-    fitScale = 1, splitFront = false,
+    fitScale = 1, splitFront = false, splitTopLarger = false,
     getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8, roll = -Math.PI / 2,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
@@ -186,6 +188,7 @@ export function createFigure(figureId) {
     root,
     fitScale,
     splitFront,
+    splitTopLarger,
     endFocus: zoomToEnd
       ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
       : undefined,

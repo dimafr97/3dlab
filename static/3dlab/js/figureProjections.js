@@ -1,10 +1,12 @@
 import * as THREE from "three";
 
 export function createFigureProjections(canvas) {
-  const toolbar = canvas.closest(".viewer-wrapper").querySelector(".viewer-toolbar");
+  const wrapper = canvas.closest(".viewer-wrapper");
+  const toolbar = wrapper.querySelector(".viewer-toolbar");
   const layout = document.getElementById("figureSplitViews");
   const sidePane = document.getElementById("figureSideView");
   const secondPane = document.getElementById("figureSecondView");
+  const secondLabel = secondPane.querySelector("span");
   const up = new THREE.Vector3(0, 1, 0);
 
   const axonCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -24,7 +26,8 @@ export function createFigureProjections(canvas) {
     camera.lookAt(0, 0, 0);
   }
 
-  function reset(root, splitFront) {
+  function reset(root, { splitFront, splitTopLarger } = {}) {
+    layout.classList.toggle("figure-split-top-larger", Boolean(splitTopLarger));
     if (root) {
       diameter = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()).radius * 2;
       pointCamera(axonCamera, new THREE.Vector3(-1, 1, 1).applyAxisAngle(up, root.rotation.y));
@@ -37,10 +40,10 @@ export function createFigureProjections(canvas) {
       pointCamera(sideCamera, side);
       if (splitFront) {
         pointCamera(secondCamera, figureAxis);
-        secondPane.textContent = "Вид спереди";
+        secondLabel.textContent = "Вид спереди";
       } else {
         pointCamera(secondCamera, up, side.clone().negate());
-        secondPane.textContent = "Вид сверху";
+        secondLabel.textContent = "Вид сверху";
       }
     }
     zoomFactor = 1;
@@ -50,6 +53,7 @@ export function createFigureProjections(canvas) {
   function setMode(nextMode) {
     mode = nextMode;
     layout.hidden = mode !== "split";
+    wrapper.classList.toggle("figure-split-active", mode === "split");
   }
 
   function zoom(delta) {
@@ -58,14 +62,14 @@ export function createFigureProjections(canvas) {
     return true;
   }
 
-  function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel) {
+  function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel, outlineSlot = 0) {
     camera.right = width * unitsPerPixel / 2;
     camera.left = -camera.right;
     camera.top = height * unitsPerPixel / 2;
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
-    outline?.render(renderer, scene, camera);
+    outline?.render(renderer, scene, camera, outlineSlot);
   }
 
   function render(renderer, scene, outline) {
@@ -84,25 +88,29 @@ export function createFigureProjections(canvas) {
     const canvasRect = canvas.getBoundingClientRect();
     if (layout.style.top !== `${toolbarBottom}px`) layout.style.top = `${toolbarBottom}px`;
 
-    const viewport = (rect, labelHeight = 0) => {
+    const viewport = (rect) => {
       const x = Math.round(rect.left - canvasRect.left);
       const y = Math.round(canvasRect.bottom - rect.bottom);
       return {
         x, y,
         width: Math.round(rect.right - canvasRect.left) - x,
-        height: Math.round(canvasRect.bottom - rect.top - labelHeight) - y
+        height: Math.round(canvasRect.bottom - rect.top) - y
       };
     };
     const views = [
-      [sideCamera, viewport(sidePane.getBoundingClientRect(), 22)],
-      [secondCamera, viewport(secondPane.getBoundingClientRect(), 22)],
+      [sideCamera, viewport(sidePane.getBoundingClientRect())],
+      [secondCamera, viewport(secondPane.getBoundingClientRect())],
     ];
-    // Equal viewports keep a common projection scale and reuse the same outline target.
-    const width = Math.min(...views.map(([, pane]) => pane.width));
-    const height = Math.min(...views.map(([, pane]) => pane.height));
-    const availableSize = Math.min(width, height);
-    if (availableSize < 2) return true;
-    const unitsPerPixel = diameter * 1.15 * zoomFactor / availableSize;
+    const [, sideViewport] = views[0];
+    const [, secondViewport] = views[1];
+    if (views.some(([, pane]) => pane.width < 2 || pane.height < 2)) return true;
+
+    // Base the shared scale on the average pane height, so shifting the divider
+    // gives the larger pane room without shrinking the models.
+    const referenceSize = Math.min(sideViewport.width, secondViewport.width,
+      (sideViewport.height + secondViewport.height) / 2);
+    const unitsPerPixel = diameter * 1.15 * zoomFactor / referenceSize;
+    const differentSizes = sideViewport.width !== secondViewport.width || sideViewport.height !== secondViewport.height;
 
     renderer.getViewport(oldViewport);
     renderer.getScissor(oldScissor);
@@ -112,10 +120,10 @@ export function createFigureProjections(canvas) {
       renderer.setScissorTest(false);
       renderer.clear();
       renderer.setScissorTest(true);
-      for (const [viewCamera, { x, y }] of views) {
+      for (const [index, [viewCamera, { x, y, width, height }]] of views.entries()) {
         renderer.setViewport(x, y, width, height);
         renderer.setScissor(x, y, width, height);
-        renderView(renderer, scene, outline, viewCamera, width, height, unitsPerPixel);
+        renderView(renderer, scene, outline, viewCamera, width, height, unitsPerPixel, differentSizes ? index : 0);
       }
     } finally {
       renderer.setViewport(oldViewport);

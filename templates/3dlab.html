@@ -457,63 +457,59 @@ body {
   }
 }
 
+.figure-split-active .universal-blocks-row,
+.figure-split-active .viewer-bottom-nav {
+  display: none !important;
+}
+
 .figure-split-views {
   position: absolute;
-  inset: auto 10px 62px;
+  inset: auto 0 0;
   z-index: 1;
   display: grid;
   grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 6px;
   pointer-events: none;
+}
+
+.figure-split-views.figure-split-top-larger {
+  grid-template-rows: minmax(0, 32fr) minmax(0, 68fr);
 }
 
 .figure-split-pane {
   position: relative;
   min-height: 0;
-  color: #b7b7c0;
-  text-align: center;
-  font-size: 11px;
-  padding-top: 4px;
 }
 
-.figure-split-pane::after {
+.figure-split-pane span {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(5, 5, 6, 0.75);
+  color: #eee;
+  font-size: 11px;
+  line-height: 1;
+}
+
+#figureSecondView::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  height: clamp(18px, 5vh, 32px);
-  pointer-events: none;
-}
-
-#figureSideView::after {
-  bottom: 0;
-  background: linear-gradient(to bottom, transparent, #050506);
-}
-
-#figureSecondView::after {
-  top: 22px;
-  background: linear-gradient(to top, transparent, #050506);
+  inset: 0 0 auto;
+  border-top: 1px solid rgba(255,255,255,0.65);
 }
 
 @media (min-aspect-ratio: 1/1) {
-  .figure-split-views {
+  .figure-split-views,
+  .figure-split-views.figure-split-top-larger {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: minmax(0, 1fr);
   }
 
-  .figure-split-pane::after {
-    width: clamp(18px, 4vw, 32px);
-    height: auto;
-  }
-
-  #figureSideView::after {
-    inset: 22px 0 0 auto;
-    background: linear-gradient(to right, transparent, #050506);
-  }
-
-  #figureSecondView::after {
-    inset: 22px auto 0 0;
-    background: linear-gradient(to left, transparent, #050506);
+  #figureSecondView::before {
+    inset: 0 auto 0 0;
+    border-top: 0;
+    border-left: 1px solid rgba(255,255,255,0.65);
   }
 }
 
@@ -1386,8 +1382,8 @@ body.inset-mode #insetOpacityRow {
         <canvas id="canvas"></canvas>
 
 <div class="figure-split-views" id="figureSplitViews" hidden>
-  <div class="figure-split-pane" id="figureSideView">Вид сбоку</div>
-  <div class="figure-split-pane" id="figureSecondView">Вид сверху</div>
+  <div class="figure-split-pane" id="figureSideView"><span>Вид сбоку</span></div>
+  <div class="figure-split-pane" id="figureSecondView"><span>Вид сверху</span></div>
 </div>
 
 <div id="watermark" class="watermark"></div>

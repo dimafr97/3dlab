@@ -108,17 +108,16 @@ export function createOutlinePass(figure, construction) {
   const viewport = new THREE.Vector4();
   const viewportOrigin = new THREE.Vector2();
   const normals = new THREE.MeshNormalMaterial();
-  const target = new THREE.WebGLRenderTarget(1, 1, {
-    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedShortType)
-  });
+  // Separate buffers for differently sized panes avoid reallocating on each pass.
+  const targets = [];
   const overlay = new THREE.Scene();
   let hiddenEdges = null;
   let constructionLines = null;
   const geometry = new THREE.PlaneGeometry(2, 2);
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      tN: { value: target.texture },
-      tDepth: { value: target.depthTexture },
+      tN: { value: null },
+      tDepth: { value: null },
       uTexel: { value: new THREE.Vector2() },
       uDepthK: { value: 1 },
       uNormK: { value: 1 }
@@ -147,13 +146,18 @@ export function createOutlinePass(figure, construction) {
   overlay.add(quad);
 
   return {
-    render(renderer, scene, camera) {
+    render(renderer, scene, camera, slot = 0) {
+      const target = targets[slot] ??= new THREE.WebGLRenderTarget(1, 1, {
+        depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedShortType)
+      });
       renderer.getCurrentViewport(viewport);
       viewportOrigin.set(viewport.x, viewport.y);
       const width = Math.max(1, viewport.z);
       const height = Math.max(1, viewport.w);
       size.set(width, height);
       target.setSize(width, height);
+      material.uniforms.tN.value = target.texture;
+      material.uniforms.tDepth.value = target.depthTexture;
       material.uniforms.uTexel.value.set(2 / width, 2 / height);
 
       const previousTarget = renderer.getRenderTarget();
@@ -171,6 +175,7 @@ export function createOutlinePass(figure, construction) {
             hiddenEdges = createHiddenEdges(figure, target.depthTexture, size, viewportOrigin);
             overlay.add(hiddenEdges);
           }
+          hiddenEdges.material.uniforms.tDepth.value = target.depthTexture;
           hiddenEdges.matrix.copy(figure.matrixWorld);
           hiddenEdges.matrixWorldNeedsUpdate = true;
           hiddenEdges.material.uniforms.uOpacity.value = hiddenEdgeOpacity;
@@ -203,7 +208,7 @@ export function createOutlinePass(figure, construction) {
       }
     },
     dispose() {
-      target.dispose();
+      targets.forEach((target) => target.dispose());
       normals.dispose();
       geometry.dispose();
       material.dispose();
