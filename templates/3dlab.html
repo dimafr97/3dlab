@@ -485,7 +485,7 @@ body {
   min-height: 0;
 }
 
-.figure-split-pane span {
+.figure-split-pane select {
   position: absolute;
   top: 8px;
   left: 10px;
@@ -493,8 +493,12 @@ body {
   border-radius: 4px;
   background: rgba(5, 5, 6, 0.75);
   color: #eee;
+  font: inherit;
   font-size: 11px;
   line-height: 1;
+  border: 0;
+  pointer-events: auto;
+  color-scheme: dark;
 }
 
 #figureSecondView::before {
@@ -517,8 +521,9 @@ body {
 
 .figure-split-rotate-test {
   position: absolute;
-  top: 5px;
-  right: 7px;
+  right: 10px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 30;
   min-height: 36px;
   padding: 0 8px;
   border: 1px solid rgba(255,255,255,0.28);
@@ -1403,12 +1408,11 @@ body.inset-mode #insetOpacityRow {
         <canvas id="canvas"></canvas>
 
 <div class="figure-split-views" id="figureSplitViews" hidden>
-  <div class="figure-split-pane" id="figureSideView">
-    <span>Вид сбоку</span>
-    <button class="figure-split-rotate-test" id="figureSplitRotateTest" type="button" aria-pressed="false" aria-label="Повернуть цилиндр на 90 градусов" hidden>↻ 90°</button>
-  </div>
-  <div class="figure-split-pane" id="figureSecondView"><span>Вид сверху</span></div>
+  <div class="figure-split-pane" id="figureSideView"><select aria-label="Первая проекция"></select></div>
+  <div class="figure-split-pane" id="figureSecondView"><select aria-label="Вторая проекция"></select></div>
 </div>
+
+<button class="figure-split-rotate-test" id="figureSplitRotateTest" type="button" aria-pressed="false" aria-label="Повернуть цилиндр на 90 градусов" hidden>↻ 90°</button>
 
 <div id="watermark" class="watermark"></div>
 

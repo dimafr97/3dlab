@@ -55,7 +55,6 @@ const UNIFORM_SCALE = {
 const FIGURES = {
   cylinder: {
     length: 2,
-    splitFront: true,
     zoomToEnd: true,
     ratioDenominators: [6, 3, 2, 1.5, 1],
     initialDenominator: 2,
@@ -78,7 +77,6 @@ const FIGURES = {
   },
   parallelepiped: {
     length: 2,
-    splitFront: true,
     ratioDenominators: [6, 3, 2, 1.5],
     initialDenominator: 2,
     ratioLabel: "Соотношение ширины основания к длине",
@@ -156,7 +154,7 @@ export function createFigure(figureId) {
 
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
-    fitScale = 1, splitFront = false,
+    fitScale = 1,
     getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8, roll = -Math.PI / 2,
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
@@ -193,7 +191,6 @@ export function createFigure(figureId) {
   return {
     root,
     fitScale,
-    splitFront,
     splitLayoutScale,
     canTestSplitRotation: figureId === "cylinder",
     endFocus: zoomToEnd

@@ -375,7 +375,6 @@ function openFigureModel(modelItem, card, view = "perspective") {
     construction: figure.construction,
     endFocus: figure.endFocus,
     fitScale: figure.fitScale,
-    splitFront: figure.splitFront,
     splitLayoutScale: figure.splitLayoutScale,
     canTestSplitRotation: figure.canTestSplitRotation
   });
