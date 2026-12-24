@@ -87,6 +87,8 @@ export function createFigureRotationGizmo(viewport, onCommit) {
 
   const marker = new THREE.Vector3();
   const tangent = new THREE.Vector3();
+  const ringPointer = new THREE.Vector2();
+  const ringMotion = new THREE.Vector2();
 
   function drawArrow(ring, active) {
     const gesture = drag?.ring ? drag : snap;
@@ -218,8 +220,33 @@ export function createFigureRotationGizmo(viewport, onCommit) {
     return hits.sort((a, b) => a.score - b.score);
   }
 
-  function angleAt(x, y, { u, v, determinant }) {
-    return Math.atan2((u.x * y - u.y * x) / determinant, (x * v.y - y * v.x) / determinant);
+  function ringCoordinates(x, y, { u, v, determinant }, out) {
+    return out.set((x * v.y - y * v.x) / determinant, (u.x * y - u.y * x) / determinant);
+  }
+
+  function followRingPointer(gesture, x, y) {
+    const { u, v, lastRingPoint } = gesture;
+    ringCoordinates(x, y, gesture, ringPointer);
+    ringMotion.subVectors(ringPointer, lastRingPoint);
+    const travel = ringMotion.lengthSq();
+    if (travel === 0) return;
+
+    const angleDelta = ringPointer.angle() - lastRingPoint.angle();
+    const polarDelta = THREE.MathUtils.euclideanModulo(angleDelta + Math.PI, TAU) - Math.PI;
+    const closest = THREE.MathUtils.clamp(-lastRingPoint.dot(ringMotion) / travel, 0, 1);
+    const radius = Math.hypot(lastRingPoint.x + closest * ringMotion.x, lastRingPoint.y + closest * ringMotion.y);
+    const polarWeight = THREE.MathUtils.smoothstep(radius, 0.3, 0.7);
+
+    // A swipe across the center has no reliable polar angle. Follow its motion along the local arc.
+    const phase = gesture.startAngle + gesture.angle;
+    const tangentX = v.x * Math.cos(phase) - u.x * Math.sin(phase);
+    const tangentY = v.y * Math.cos(phase) - u.y * Math.sin(phase);
+    const dx = u.x * ringMotion.x + v.x * ringMotion.y;
+    const dy = u.y * ringMotion.x + v.y * ringMotion.y;
+    const tangentDelta = (dx * tangentX + dy * tangentY)
+      / Math.max(tangentX * tangentX + tangentY * tangentY, (RADIUS / 2) ** 2);
+    gesture.angle += THREE.MathUtils.lerp(tangentDelta, polarDelta, polarWeight);
+    lastRingPoint.copy(ringPointer);
   }
 
   function apply(gesture, angle) {
@@ -234,7 +261,7 @@ export function createFigureRotationGizmo(viewport, onCommit) {
     drag.v = hit.ring.v.clone();
     drag.determinant = drag.u.x * drag.v.y - drag.u.y * drag.v.x;
     if (Math.abs(drag.determinant) > RADIUS * RADIUS * 0.24) {
-      drag.lastAngle = angleAt(drag.x - drag.pivot.x, drag.y - drag.pivot.y, drag);
+      drag.lastRingPoint = ringCoordinates(drag.x - drag.pivot.x, drag.y - drag.pivot.y, drag, new THREE.Vector2());
     }
   }
 
@@ -279,15 +306,12 @@ export function createFigureRotationGizmo(viewport, onCommit) {
       }
       lockRing(best);
     }
-    if (drag.lastAngle === undefined) {
+    if (!drag.lastRingPoint) {
       // An edge-on ring has too little projected area to infer an angle from its ellipse.
       drag.angle = (dx * drag.tangent.x + dy * drag.tangent.y) / RADIUS;
       return;
     }
-    const angle = angleAt(event.clientX - drag.pivot.x, event.clientY - drag.pivot.y, drag);
-    const delta = THREE.MathUtils.euclideanModulo(angle - drag.lastAngle + Math.PI, TAU) - Math.PI;
-    drag.lastAngle = angle;
-    drag.angle += delta;
+    followRingPointer(drag, event.clientX - drag.pivot.x, event.clientY - drag.pivot.y);
   }
 
   viewport.addEventListener("pointermove", trackPointer);
