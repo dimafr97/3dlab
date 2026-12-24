@@ -6,6 +6,8 @@ const RADIUS = 56;
 const TAU = Math.PI * 2;
 const STEP = Math.PI / 2;
 const SAMPLES = 72;
+const DRAG_FOLLOW_MS = 44;
+const MAX_TURN_RATE = THREE.MathUtils.degToRad(630) / 1000;
 const axes = [
   { axis: new THREE.Vector3(1, 0, 0), start: new THREE.Vector3(0, 1, 0), color: "#79ec57" },
   { axis: new THREE.Vector3(0, 1, 0), start: new THREE.Vector3(0, 0, 1), color: "#ff4e97" },
@@ -32,6 +34,7 @@ export function createFigureRotationGizmo(viewport, onCommit) {
   let visibleRect = null;
   let drag = null;
   let snap = null;
+  let lastFrameTime = null;
 
   function show(open) {
     if (!open) finish();
@@ -82,7 +85,7 @@ export function createFigureRotationGizmo(viewport, onCommit) {
   const tangent = new THREE.Vector3();
 
   function drawArrow(ring, active) {
-    const gesture = drag ?? snap;
+    const gesture = drag?.ring ? drag : snap;
     const depth = Math.hypot(ring.u.z, ring.v.z);
     const nearest = depth < 0.1 ? Math.PI / 4 : Math.atan2(ring.v.z, ring.u.z);
     const angle = active ? gesture.startAngle + gesture.angle : nearest;
@@ -139,7 +142,7 @@ export function createFigureRotationGizmo(viewport, onCommit) {
 
     // Rotate the 3D circle bases with the view before projecting them at a constant screen scale.
     cameraRotation.setFromMatrix4(camera.matrixWorldInverse);
-    const gesture = drag ?? snap;
+    const gesture = drag?.ring ? drag : snap;
     for (const ring of rings) {
       ring.u.copy(ring.start).applyMatrix3(cameraRotation).multiplyScalar(RADIUS);
       ring.v.copy(ring.perpendicular).applyMatrix3(cameraRotation).multiplyScalar(RADIUS);
@@ -184,9 +187,10 @@ export function createFigureRotationGizmo(viewport, onCommit) {
     context.fill();
   }
 
-  function hitRing(x, y, tolerance) {
-    let best = null;
+  function hitRings(x, y, tolerance) {
+    const hits = [];
     for (const ring of rings) {
+      let best = null;
       for (let index = 0; index < SAMPLES; index += 1) {
         const a = ring.points[index];
         const b = ring.points[index + 1];
@@ -198,13 +202,16 @@ export function createFigureRotationGizmo(viewport, onCommit) {
         const distance = Math.hypot(x - a.x - share * dx, y - a.y - share * dy);
         if (distance > tolerance) continue;
         const depth = THREE.MathUtils.lerp(a.z, b.z, share);
-        const score = distance + (depth < -0.01 ? 3 : 0);
+        const score = distance + (depth < -0.01 ? 1 : 0);
         if (!best || score < best.score) {
-          best = { ring, angle: (index + share) * TAU / SAMPLES, score };
+          const angle = (index + share) * TAU / SAMPLES;
+          const direction = sample(ring, angle + Math.PI / 2, new THREE.Vector3()).setZ(0).normalize();
+          best = { ring, angle, score, direction };
         }
       }
+      if (best) hits.push(best);
     }
-    return best;
+    return hits.sort((a, b) => a.score - b.score);
   }
 
   function angleAt(x, y, { u, v, determinant }) {
@@ -212,8 +219,19 @@ export function createFigureRotationGizmo(viewport, onCommit) {
   }
 
   function apply(gesture, angle) {
-    gesture.angle = angle;
     model.quaternion.copy(gesture.start).premultiply(rotation.setFromAxisAngle(gesture.ring.axis, angle));
+  }
+
+  function lockRing(hit) {
+    drag.ring = hit.ring;
+    drag.startAngle = hit.angle;
+    drag.tangent = hit.direction;
+    drag.u = hit.ring.u.clone();
+    drag.v = hit.ring.v.clone();
+    drag.determinant = drag.u.x * drag.v.y - drag.u.y * drag.v.x;
+    if (Math.abs(drag.determinant) > RADIUS * RADIUS * 0.24) {
+      drag.lastAngle = angleAt(drag.x - drag.pivot.x, drag.y - drag.pivot.y, drag);
+    }
   }
 
   viewport.addEventListener("pointerdown", (event) => {
@@ -222,42 +240,68 @@ export function createFigureRotationGizmo(viewport, onCommit) {
       || event.clientY < visibleRect.top || event.clientY > visibleRect.bottom) return;
     const x = event.clientX - pivot.x;
     const y = event.clientY - pivot.y;
-    const hit = hitRing(x, y, event.pointerType === "touch" ? 16 : 9);
-    if (!hit) return;
+    const touch = event.pointerType === "touch";
+    const hits = hitRings(x, y, touch ? 16 : 9);
+    if (!hits.length) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     viewport.setPointerCapture(event.pointerId);
-    const { ring } = hit;
-    const u = ring.u.clone();
-    const v = ring.v.clone();
-    const determinant = u.x * v.y - u.y * v.x;
     drag = {
-      ring, u, v, determinant, pointer: event.pointerId, start: model.quaternion.clone(),
-      startAngle: hit.angle, angle: 0, x: event.clientX, y: event.clientY, pivot: { ...pivot },
-      // When a ring is seen edge-on, use its 3D tangent to choose the drag direction.
-      tangent: sample(ring, hit.angle + Math.PI / 2, new THREE.Vector3()).setZ(0).normalize(),
+      pointer: event.pointerId, start: model.quaternion.clone(), angle: 0, displayedAngle: 0,
+      x: event.clientX, y: event.clientY, pivot: { ...pivot },
+      candidates: hits.filter((hit) => hit.score - hits[0].score <= (touch ? 6 : 3.5)),
+      directionSlop: touch ? 5 : 3,
     };
-    if (Math.abs(determinant) > RADIUS * RADIUS * 0.24) drag.lastAngle = angleAt(x, y, drag);
+    if (drag.candidates.length === 1) lockRing(hits[0]);
     viewport.style.cursor = "grabbing";
   });
 
-  viewport.addEventListener("pointermove", (event) => {
+  function trackPointer(event) {
     if (drag?.pointer !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.ring) {
+      const length = Math.hypot(dx, dy);
+      if (length < drag.directionSlop) return;
+      // At a crossing, use the initial direction as well as proximity, then keep the selected axis.
+      let best = null;
+      let bestScore = Infinity;
+      for (const candidate of drag.candidates) {
+        const alignment = Math.abs(dx * candidate.direction.x + dy * candidate.direction.y) / length;
+        const score = candidate.score + 12 * (1 - alignment);
+        if (score >= bestScore) continue;
+        best = candidate;
+        bestScore = score;
+      }
+      lockRing(best);
+    }
     if (drag.lastAngle === undefined) {
-      const distance = (event.clientX - drag.x) * drag.tangent.x + (event.clientY - drag.y) * drag.tangent.y;
-      apply(drag, distance / RADIUS);
+      // An edge-on ring has too little projected area to infer an angle from its ellipse.
+      drag.angle = (dx * drag.tangent.x + dy * drag.tangent.y) / RADIUS;
       return;
     }
     const angle = angleAt(event.clientX - drag.pivot.x, event.clientY - drag.pivot.y, drag);
     const delta = THREE.MathUtils.euclideanModulo(angle - drag.lastAngle + Math.PI, TAU) - Math.PI;
     drag.lastAngle = angle;
-    apply(drag, drag.angle + delta);
-  });
+    drag.angle += delta;
+  }
+
+  viewport.addEventListener("pointermove", trackPointer);
 
   function release(event, canceled = false) {
     if (drag?.pointer !== event.pointerId) return;
-    const target = canceled ? 0 : Math.round(drag.angle / STEP) * STEP;
-    snap = { ...drag, from: drag.angle, target, time: performance.now() };
+    if (!canceled) trackPointer(event);
+    if (drag.ring) {
+      const target = canceled ? 0 : Math.round(drag.angle / STEP) * STEP;
+      const travel = Math.abs(target - drag.displayedAngle);
+      if (travel > 0.001 || Math.abs(drag.angle - target) > 0.001) {
+        snap = { ...drag, from: drag.angle, target, time: performance.now(),
+          duration: THREE.MathUtils.clamp(180 + travel * 65, 180, 300) };
+      } else {
+        apply(drag, target);
+        if (target % TAU !== 0) onCommit();
+      }
+    }
     drag = null;
     viewport.style.cursor = "";
   }
@@ -283,10 +327,22 @@ export function createFigureRotationGizmo(viewport, onCommit) {
   }
 
   function update(time) {
+    const elapsed = lastFrameTime === null ? 0 : THREE.MathUtils.clamp(time - lastFrameTime, 0, 40);
+    lastFrameTime = time;
+    if (drag?.ring) {
+      const gap = drag.angle - drag.displayedAngle;
+      const limit = MAX_TURN_RATE * elapsed;
+      drag.displayedAngle += THREE.MathUtils.clamp(gap * -Math.expm1(-elapsed / DRAG_FOLLOW_MS), -limit, limit);
+      apply(drag, drag.displayedAngle);
+    }
     if (!snap) return;
-    const progress = THREE.MathUtils.clamp((time - snap.time) / 140, 0, 1);
+    const progress = THREE.MathUtils.clamp((time - snap.time) / snap.duration, 0, 1);
     if (progress === 1) finish();
-    else apply(snap, THREE.MathUtils.lerp(snap.from, snap.target, 1 - (1 - progress) ** 3));
+    else {
+      snap.angle = THREE.MathUtils.lerp(snap.from, snap.target, 1 - (1 - progress) ** 3);
+      const ease = THREE.MathUtils.smoothstep(progress, 0, 1);
+      apply(snap, THREE.MathUtils.lerp(snap.displayedAngle, snap.target, ease));
+    }
   }
 
   return { setModel, draw, update, finish, isOpen: () => opened, isDragging: () => !!drag, isTurning: () => !!(drag || snap) };
