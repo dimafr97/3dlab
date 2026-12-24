@@ -192,7 +192,7 @@ export function createFigure(figureId) {
     root,
     fitScale,
     splitLayoutScale,
-    canTestSplitRotation: figureId === "cylinder",
+    canRotateWithGizmo: figureId === "cylinder" || figureId === "triangularPrism",
     endFocus: zoomToEnd
       ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
       : undefined,

@@ -4,14 +4,13 @@ function figureZoomMultiplier(delta) {
   return Math.exp(delta * 0.4);
 }
 
-export function createFigureProjections(canvas, onViewportChange) {
+export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const wrapper = canvas.closest(".viewer-wrapper");
   const toolbar = wrapper.querySelector(".viewer-toolbar");
   const layout = document.getElementById("figureSplitViews");
   const sidePane = document.getElementById("figureSideView");
   const secondPane = document.getElementById("figureSecondView");
   const up = new THREE.Vector3(0, 1, 0);
-  const rotateButton = document.getElementById("figureSplitRotateTest");
   const controls = [sidePane.querySelector("select"), secondPane.querySelector("select")];
   const viewLabels = { side: "Вид сбоку", front: "Вид спереди", top: "Вид сверху" };
   const viewsInPanes = ["side", "top"];
@@ -29,13 +28,12 @@ export function createFigureProjections(canvas, onViewportChange) {
   let diameter = 1;
   let mode = "perspective";
   const framingByMode = {
-    axonometry: { zoom: 1, pan: new THREE.Vector3() },
-    split: { zoom: 1 }
+    axonometry: { zoom: 1, goalZoom: 1, fitOnRender: false, pan: new THREE.Vector3() },
+    split: { zoom: 1, goalZoom: 1, fitOnRender: false }
   };
   let root = null;
   let options = {};
   let layoutSize = { width: 0, height: 0 };
-  const initialRotation = new THREE.Quaternion();
   const measuredRotation = new THREE.Quaternion();
   const panAxis = new THREE.Vector3();
   const origin = new THREE.Vector3();
@@ -50,7 +48,6 @@ export function createFigureProjections(canvas, onViewportChange) {
   const bounds = new THREE.Box3();
   const sideSize = new THREE.Vector3();
   const secondSize = new THREE.Vector3();
-  let rotatedForTest = false;
   let measurementsValid = false;
   let currentArrangement = null;
 
@@ -103,15 +100,13 @@ export function createFigureProjections(canvas, onViewportChange) {
     currentArrangement = null;
     for (const framing of Object.values(framingByMode)) {
       framing.zoom = 1;
+      framing.goalZoom = 1;
+      framing.fitOnRender = false;
       framing.pan?.set(0, 0, 0);
     }
-    rotatedForTest = false;
     silhouetteScale.set(0, 0, 0);
-    rotateButton.hidden = !options.canTestSplitRotation;
-    rotateButton.setAttribute("aria-pressed", "false");
 
     if (root) {
-      initialRotation.copy(root.quaternion);
       diameter = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()).radius * 2;
       pointCamera(axonCamera, new THREE.Vector3(-1, 1, 1).applyAxisAngle(up, root.rotation.y));
       const axis = up.clone().applyQuaternion(root.quaternion);
@@ -136,21 +131,11 @@ export function createFigureProjections(canvas, onViewportChange) {
     if (wasSplit !== split) onViewportChange();
   }
 
-  rotateButton.addEventListener("click", () => {
-    if (!root || !options.canTestSplitRotation) return;
-    rotatedForTest = !rotatedForTest;
-    root.quaternion.copy(initialRotation);
-    if (rotatedForTest) {
-      const axis = up.clone().applyQuaternion(initialRotation).cross(up).normalize();
-      root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, Math.PI / 2));
-    }
-    rotateButton.setAttribute("aria-pressed", String(rotatedForTest));
-  });
-
   function zoom(delta) {
     const framing = framingByMode[mode];
     if (!framing) return false;
-    framing.zoom = THREE.MathUtils.clamp(framing.zoom * figureZoomMultiplier(delta), 0.4, 8);
+    framing.zoom = THREE.MathUtils.clamp(framing.zoom * figureZoomMultiplier(delta), 0.4, Math.max(8, framing.goalZoom));
+    framing.goalZoom = framing.zoom;
     return true;
   }
 
@@ -185,6 +170,32 @@ export function createFigureProjections(canvas, onViewportChange) {
     bounds.getCenter(sideCenter);
     measureProjection(secondCamera);
     bounds.getCenter(secondCenter);
+  }
+
+  function fitAfterRotation() {
+    for (const framing of Object.values(framingByMode)) framing.fitOnRender = true;
+  }
+
+  function fitZoom(framing, baseUnits, views) {
+    if (framing.fitOnRender && !gizmo.isTurning()) {
+      transform.compose(root.position, root.quaternion, root.scale);
+      for (const [view, { width, height }, center] of views) {
+        measureProjection(view);
+        const x = center.x + (framing.pan ? panAxis.setFromMatrixColumn(view.matrixWorld, 0).dot(framing.pan) : 0);
+        const y = center.y + (framing.pan ? panAxis.setFromMatrixColumn(view.matrixWorld, 1).dot(framing.pan) : 0);
+        const fit = Math.max(
+          Math.max(x - bounds.min.x, bounds.max.x - x) / (width * 0.45),
+          Math.max(y - bounds.min.y, bounds.max.y - y) / (height * 0.45)
+        ) / baseUnits;
+        framing.goalZoom = Math.max(framing.goalZoom, fit);
+      }
+      framing.fitOnRender = false;
+    }
+    if (!gizmo.isTurning()) {
+      const gap = framing.goalZoom - framing.zoom;
+      framing.zoom = gap < 0.001 ? framing.goalZoom : framing.zoom + gap * 0.22;
+    }
+    return baseUnits * framing.zoom;
   }
 
   function chooseLayout(width, height) {
@@ -241,15 +252,18 @@ export function createFigureProjections(canvas, onViewportChange) {
 
   function render(renderer, scene, outline) {
     const framing = framingByMode[mode];
-    if (!framing) return false;
+    if (!framing || !root) return false;
 
     const toolbarBottom = toolbar.offsetTop + toolbar.offsetHeight + 4;
     if (mode === "axonometry") {
       // Keep the existing zoom calibration while drawing behind the controls.
       renderer.getSize(canvasSize);
       const referenceSize = Math.min(canvasSize.x, canvasSize.y - toolbarBottom - 62);
-      axonUnitsPerPixel = diameter * 1.15 * framing.zoom / Math.max(2, referenceSize);
+      const baseUnits = diameter * 1.15 / Math.max(2, referenceSize);
+      const size = { width: canvasSize.x, height: canvasSize.y };
+      axonUnitsPerPixel = fitZoom(framing, baseUnits, [[axonCamera, size, origin]]);
       renderView(renderer, scene, outline, axonCamera, canvasSize.x, canvasSize.y, axonUnitsPerPixel);
+      if (gizmo.isOpen()) gizmo.draw(axonCamera, canvas.getBoundingClientRect());
       return true;
     }
 
@@ -257,8 +271,10 @@ export function createFigureProjections(canvas, onViewportChange) {
     if (layout.style.top !== `${toolbarBottom}px`) layout.style.top = `${toolbarBottom}px`;
     const available = layout.getBoundingClientRect();
     if (available.width < 2 || available.height < 2) return true;
-    chooseLayout(Math.round(available.width), Math.round(available.height));
-    centerSplitSilhouettes();
+    if (!gizmo.isTurning() || currentArrangement === null) {
+      chooseLayout(Math.round(available.width), Math.round(available.height));
+      centerSplitSilhouettes();
+    }
 
     const viewport = (rect) => {
       const x = Math.round(rect.left - canvasRect.left);
@@ -269,8 +285,9 @@ export function createFigureProjections(canvas, onViewportChange) {
         height: Math.round(canvasRect.bottom - rect.top) - y
       };
     };
+    const sideRect = sidePane.getBoundingClientRect();
     const views = [
-      [sideCamera, viewport(sidePane.getBoundingClientRect())],
+      [sideCamera, viewport(sideRect)],
       [secondCamera, viewport(secondPane.getBoundingClientRect())],
     ];
     const [, sideViewport] = views[0];
@@ -281,7 +298,9 @@ export function createFigureProjections(canvas, onViewportChange) {
     const referenceSize = currentArrangement
       ? Math.min((sideViewport.width + secondViewport.width) / 2, sideViewport.height, secondViewport.height)
       : Math.min(sideViewport.width, secondViewport.width, (sideViewport.height + secondViewport.height) / 2);
-    const unitsPerPixel = diameter * 1.15 * framing.zoom / referenceSize;
+    const unitsPerPixel = fitZoom(framing, diameter * 1.15 / referenceSize, [
+      [sideCamera, sideViewport, sideCenter], [secondCamera, secondViewport, secondCenter],
+    ]);
     const differentSizes = sideViewport.width !== secondViewport.width || sideViewport.height !== secondViewport.height;
 
     renderer.getViewport(oldViewport);
@@ -302,8 +321,9 @@ export function createFigureProjections(canvas, onViewportChange) {
       renderer.setScissor(oldScissor);
       renderer.setScissorTest(oldScissorTest);
     }
+    if (gizmo.isOpen()) gizmo.draw(sideCamera, sideRect);
     return true;
   }
 
-  return { reset, setMode, zoom, pan, render, isSplit: () => mode === "split", hasFixedCamera: () => mode !== "perspective" };
+  return { reset, setMode, zoom, pan, render, fitAfterRotation, isSplit: () => mode === "split", hasFixedCamera: () => mode !== "perspective" };
 }
