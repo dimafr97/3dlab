@@ -41,6 +41,12 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const silhouetteScale = new THREE.Vector3();
   const sideCenter = new THREE.Vector3();
   const secondCenter = new THREE.Vector3();
+  const splitPanes = [sideCenter, secondCenter].map((center) => ({
+    center, anchor: new THREE.Vector2(), screenPivot: new THREE.Vector2(), viewport: new THREE.Vector4()
+  }));
+  const worldPivot = new THREE.Vector3();
+  const viewPivot = new THREE.Vector3();
+  let splitReferenceSize = 0;
   let axonUnitsPerPixel = 1;
   const transform = new THREE.Matrix4();
   const localToView = new THREE.Matrix4();
@@ -77,6 +83,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
       }
     });
     measurementsValid = false;
+    splitReferenceSize = 0;
     silhouetteScale.set(0, 0, 0);
     refreshViewControls();
   }
@@ -98,6 +105,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     options = nextOptions;
     measurementsValid = false;
     currentArrangement = null;
+    splitReferenceSize = 0;
     const { axonometry, split } = framingByMode;
     axonometry.zoom = 1;
     axonometry.goalZoom = 1;
@@ -201,10 +209,9 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
 
   function chooseLayout(width, height) {
     const viewportChanged = width !== layoutSize.width || height !== layoutSize.height;
-    const rotationChanged = !measuredRotation.equals(root.quaternion);
-    // Keep both pane centers stationary through a gizmo turn. A resize or view change can reflow the panes.
-    const shapeChanged = !measurementsValid || (rotationChanged && (!options.canRotateWithGizmo || viewportChanged));
+    const shapeChanged = !measurementsValid || !measuredRotation.equals(root.quaternion);
     if (!shapeChanged && !viewportChanged) return;
+    if (viewportChanged) splitReferenceSize = 0;
     if (shapeChanged) {
       // Measure a representative slider stop, so the divider stays put as the size changes.
       transform.compose(root.position, root.quaternion, options.splitLayoutScale);
@@ -238,6 +245,42 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     currentArrangement = selected.columns;
     layout.classList.toggle("figure-split-columns", selected.columns);
     layout.style.setProperty("--figure-split-first", `${selected.share * 100}%`);
+  }
+
+  function constrainAnchor(anchor, start, size, min, max) {
+    const margin = Math.min(10, size / 4);
+    const minAnchor = start + margin;
+    const maxAnchor = start + size - margin;
+    const lower = minAnchor - Math.min(0, min);
+    const upper = maxAnchor - Math.max(0, max);
+    if (lower <= upper) return THREE.MathUtils.clamp(anchor, lower, upper);
+    // At a close zoom the model can be larger than the pane. Keep its pivot reachable.
+    return THREE.MathUtils.clamp(anchor, minAnchor, maxAnchor);
+  }
+
+  function pinSplitPivots(views, unitsPerPixel, resetAnchors) {
+    root.getWorldPosition(worldPivot);
+    for (const [index, [view, { x, y, width, height }]] of views.entries()) {
+      const { anchor, screenPivot, center, viewport } = splitPanes[index];
+      const middleX = x + width / 2;
+      const middleY = y + height / 2;
+      viewPivot.copy(worldPivot).applyMatrix4(view.matrixWorldInverse);
+      if (resetAnchors) {
+        anchor.set(middleX, middleY);
+        screenPivot.copy(anchor);
+      } else if (viewport.x !== x || viewport.y !== y || viewport.z !== width || viewport.w !== height) {
+        // Keep the original anchor so returning to a previous layout does not accumulate drift.
+        transform.copy(root.matrixWorld);
+        measureProjection(view);
+        screenPivot.x = constrainAnchor(anchor.x, x, width,
+          (bounds.min.x - viewPivot.x) / unitsPerPixel, (bounds.max.x - viewPivot.x) / unitsPerPixel);
+        screenPivot.y = constrainAnchor(anchor.y, y, height,
+          (bounds.min.y - viewPivot.y) / unitsPerPixel, (bounds.max.y - viewPivot.y) / unitsPerPixel);
+      }
+      viewport.set(x, y, width, height);
+      center.set(viewPivot.x + (middleX - screenPivot.x) * unitsPerPixel,
+        viewPivot.y + (middleY - screenPivot.y) * unitsPerPixel, 0);
+    }
   }
 
   function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel, outlineSlot = 0) {
@@ -297,11 +340,14 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     const [, secondViewport] = views[1];
     if (views.some(([, pane]) => pane.width < 2 || pane.height < 2)) return true;
 
-    // Changing the pane shares does not independently zoom either camera.
+    // Both panes share one scale even when a turn moves or flips the divider.
     const referenceSize = currentArrangement
       ? Math.min((sideViewport.width + secondViewport.width) / 2, sideViewport.height, secondViewport.height)
       : Math.min(sideViewport.width, secondViewport.width, (sideViewport.height + secondViewport.height) / 2);
-    const unitsPerPixel = diameter * 1.15 * framing.zoom / referenceSize;
+    const resetAnchors = splitReferenceSize === 0;
+    if (resetAnchors || !options.canRotateWithGizmo) splitReferenceSize = referenceSize;
+    const unitsPerPixel = diameter * 1.15 * framing.zoom / splitReferenceSize;
+    if (options.canRotateWithGizmo) pinSplitPivots(views, unitsPerPixel, resetAnchors);
     const differentSizes = sideViewport.width !== secondViewport.width || sideViewport.height !== secondViewport.height;
 
     renderer.getViewport(oldViewport);
@@ -322,7 +368,10 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
       renderer.setScissor(oldScissor);
       renderer.setScissorTest(oldScissorTest);
     }
-    if (gizmo.isOpen()) gizmo.draw(sideCamera, sideRect);
+    if (gizmo.isOpen()) {
+      const { x, y, width, height } = sideViewport;
+      gizmo.draw(sideCamera, { left: canvasRect.left + x, top: canvasRect.bottom - y - height, width, height }, sideRect);
+    }
     return true;
   }
 
