@@ -213,7 +213,7 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
   fitPerspectiveOnRender = false;
   perspectiveFitRadius = null;
   setFigureOutline(outline ? root : null, construction);
-  figureProjections?.reset(outline ? root : null, { splitLayoutScale });
+  figureProjections?.reset(outline ? root : null, { splitLayoutScale, canRotateWithGizmo });
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;

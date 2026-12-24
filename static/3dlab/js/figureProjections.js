@@ -29,7 +29,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   let mode = "perspective";
   const framingByMode = {
     axonometry: { zoom: 1, goalZoom: 1, fitOnRender: false, pan: new THREE.Vector3() },
-    split: { zoom: 1, goalZoom: 1, fitOnRender: false }
+    split: { zoom: 1 }
   };
   let root = null;
   let options = {};
@@ -98,13 +98,15 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     options = nextOptions;
     measurementsValid = false;
     currentArrangement = null;
-    for (const framing of Object.values(framingByMode)) {
-      framing.zoom = 1;
-      framing.goalZoom = 1;
-      framing.fitOnRender = false;
-      framing.pan?.set(0, 0, 0);
-    }
+    const { axonometry, split } = framingByMode;
+    axonometry.zoom = 1;
+    axonometry.goalZoom = 1;
+    axonometry.fitOnRender = false;
+    axonometry.pan.set(0, 0, 0);
+    split.zoom = 1;
     silhouetteScale.set(0, 0, 0);
+    sideCenter.set(0, 0, 0);
+    secondCenter.set(0, 0, 0);
 
     if (root) {
       diameter = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()).radius * 2;
@@ -134,8 +136,8 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   function zoom(delta) {
     const framing = framingByMode[mode];
     if (!framing) return false;
-    framing.zoom = THREE.MathUtils.clamp(framing.zoom * figureZoomMultiplier(delta), 0.4, Math.max(8, framing.goalZoom));
-    framing.goalZoom = framing.zoom;
+    framing.zoom = THREE.MathUtils.clamp(framing.zoom * figureZoomMultiplier(delta), 0.4, Math.max(8, framing.goalZoom ?? 0));
+    if (mode === "axonometry") framing.goalZoom = framing.zoom;
     return true;
   }
 
@@ -173,22 +175,21 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   }
 
   function fitAfterRotation() {
-    for (const framing of Object.values(framingByMode)) framing.fitOnRender = true;
+    framingByMode.axonometry.fitOnRender = true;
   }
 
-  function fitZoom(framing, baseUnits, views) {
+  function fitAxonZoom(baseUnits, width, height) {
+    const framing = framingByMode.axonometry;
     if (framing.fitOnRender && !gizmo.isTurning()) {
       transform.compose(root.position, root.quaternion, root.scale);
-      for (const [view, { width, height }, center] of views) {
-        measureProjection(view);
-        const x = center.x + (framing.pan ? panAxis.setFromMatrixColumn(view.matrixWorld, 0).dot(framing.pan) : 0);
-        const y = center.y + (framing.pan ? panAxis.setFromMatrixColumn(view.matrixWorld, 1).dot(framing.pan) : 0);
-        const fit = Math.max(
-          Math.max(x - bounds.min.x, bounds.max.x - x) / (width * 0.45),
-          Math.max(y - bounds.min.y, bounds.max.y - y) / (height * 0.45)
-        ) / baseUnits;
-        framing.goalZoom = Math.max(framing.goalZoom, fit);
-      }
+      measureProjection(axonCamera);
+      const x = panAxis.setFromMatrixColumn(axonCamera.matrixWorld, 0).dot(framing.pan);
+      const y = panAxis.setFromMatrixColumn(axonCamera.matrixWorld, 1).dot(framing.pan);
+      const fit = Math.max(
+        Math.max(x - bounds.min.x, bounds.max.x - x) / (width * 0.45),
+        Math.max(y - bounds.min.y, bounds.max.y - y) / (height * 0.45)
+      ) / baseUnits;
+      framing.goalZoom = Math.max(framing.goalZoom, fit);
       framing.fitOnRender = false;
     }
     if (!gizmo.isTurning()) {
@@ -199,8 +200,11 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   }
 
   function chooseLayout(width, height) {
-    const shapeChanged = !measurementsValid || !measuredRotation.equals(root.quaternion);
-    if (!shapeChanged && width === layoutSize.width && height === layoutSize.height) return;
+    const viewportChanged = width !== layoutSize.width || height !== layoutSize.height;
+    const rotationChanged = !measuredRotation.equals(root.quaternion);
+    // Keep both pane centers stationary through a gizmo turn. A resize or view change can reflow the panes.
+    const shapeChanged = !measurementsValid || (rotationChanged && (!options.canRotateWithGizmo || viewportChanged));
+    if (!shapeChanged && !viewportChanged) return;
     if (shapeChanged) {
       // Measure a representative slider stop, so the divider stays put as the size changes.
       transform.compose(root.position, root.quaternion, options.splitLayoutScale);
@@ -260,8 +264,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
       renderer.getSize(canvasSize);
       const referenceSize = Math.min(canvasSize.x, canvasSize.y - toolbarBottom - 62);
       const baseUnits = diameter * 1.15 / Math.max(2, referenceSize);
-      const size = { width: canvasSize.x, height: canvasSize.y };
-      axonUnitsPerPixel = fitZoom(framing, baseUnits, [[axonCamera, size, origin]]);
+      axonUnitsPerPixel = fitAxonZoom(baseUnits, canvasSize.x, canvasSize.y);
       renderView(renderer, scene, outline, axonCamera, canvasSize.x, canvasSize.y, axonUnitsPerPixel);
       if (gizmo.isOpen()) gizmo.draw(axonCamera, canvas.getBoundingClientRect());
       return true;
@@ -273,7 +276,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     if (available.width < 2 || available.height < 2) return true;
     if (!gizmo.isTurning() || currentArrangement === null) {
       chooseLayout(Math.round(available.width), Math.round(available.height));
-      centerSplitSilhouettes();
+      if (!options.canRotateWithGizmo) centerSplitSilhouettes();
     }
 
     const viewport = (rect) => {
@@ -298,9 +301,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     const referenceSize = currentArrangement
       ? Math.min((sideViewport.width + secondViewport.width) / 2, sideViewport.height, secondViewport.height)
       : Math.min(sideViewport.width, secondViewport.width, (sideViewport.height + secondViewport.height) / 2);
-    const unitsPerPixel = fitZoom(framing, diameter * 1.15 / referenceSize, [
-      [sideCamera, sideViewport, sideCenter], [secondCamera, secondViewport, secondCenter],
-    ]);
+    const unitsPerPixel = diameter * 1.15 * framing.zoom / referenceSize;
     const differentSizes = sideViewport.width !== secondViewport.width || sideViewport.height !== secondViewport.height;
 
     renderer.getViewport(oldViewport);

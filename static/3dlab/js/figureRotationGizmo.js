@@ -65,6 +65,10 @@ export function createFigureRotationGizmo(viewport, onCommit) {
     return vector.copy(ring.u).multiplyScalar(Math.cos(angle)).addScaledVector(ring.v, Math.sin(angle));
   }
 
+  function isFrontSegment(a, b) {
+    return a.z + b.z >= -1e-8;
+  }
+
   function drawRing(ring, front, opacity, active) {
     context.globalAlpha = opacity;
     context.strokeStyle = ring.color;
@@ -74,7 +78,7 @@ export function createFigureRotationGizmo(viewport, onCommit) {
     for (let index = 0; index < SAMPLES; index += 1) {
       const a = points[index];
       const b = points[index + 1];
-      if (front !== (a.z + b.z >= -1e-8)) continue;
+      if (front !== isFrontSegment(a, b)) continue;
       context.moveTo(a.x, a.y);
       context.lineTo(b.x, b.y);
     }
@@ -194,6 +198,8 @@ export function createFigureRotationGizmo(viewport, onCommit) {
       for (let index = 0; index < SAMPLES; index += 1) {
         const a = ring.points[index];
         const b = ring.points[index + 1];
+        // The faded half is a visual guide and must not capture rotation gestures.
+        if (!isFrontSegment(a, b)) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const lengthSquared = dx * dx + dy * dy;
@@ -201,12 +207,10 @@ export function createFigureRotationGizmo(viewport, onCommit) {
         const share = THREE.MathUtils.clamp(((x - a.x) * dx + (y - a.y) * dy) / lengthSquared, 0, 1);
         const distance = Math.hypot(x - a.x - share * dx, y - a.y - share * dy);
         if (distance > tolerance) continue;
-        const depth = THREE.MathUtils.lerp(a.z, b.z, share);
-        const score = distance + (depth < -0.01 ? 1 : 0);
-        if (!best || score < best.score) {
+        if (!best || distance < best.score) {
           const angle = (index + share) * TAU / SAMPLES;
           const direction = sample(ring, angle + Math.PI / 2, new THREE.Vector3()).setZ(0).normalize();
-          best = { ring, angle, score, direction };
+          best = { ring, angle, score: distance, direction };
         }
       }
       if (best) hits.push(best);
