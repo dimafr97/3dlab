@@ -349,5 +349,6 @@ export function createFigureRotationGizmo(viewport, onCommit) {
     }
   }
 
-  return { setModel, draw, update, finish, isOpen: () => opened, isDragging: () => !!drag, isTurning: () => !!(drag || snap) };
+  return { setModel, draw, update, finish, viewportInset: CENTER,
+    isOpen: () => opened, isDragging: () => !!drag, isTurning: () => !!(drag || snap) };
 }
