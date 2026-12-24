@@ -1588,6 +1588,7 @@ state.targetRotX += dy * rotSpeed;
 
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
+  figureProjections?.activatePaneAt(e.clientX, e.clientY);
 
   const delta = e.deltaY * (roomsFlatMode ? 0.00025 : 0.002);
 
@@ -1596,6 +1597,9 @@ canvas.addEventListener("wheel", (e) => {
 
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
+    if (e.touches.length === 2 && figureProjections?.isSplit() && rotationGizmo.isDragging()) {
+      rotationGizmo.finish();
+    }
     if (rotationGizmo.isTurning()) {
       touchMode = null;
       return;
@@ -1612,6 +1616,7 @@ canvas.addEventListener("wheel", (e) => {
       lastPinch = pinch(first, second);
       lastX = (first.clientX + second.clientX) / 2;
       lastY = (first.clientY + second.clientY) / 2;
+      figureProjections?.activatePaneAt(lastX, lastY);
     }
   }, { passive: false });
 

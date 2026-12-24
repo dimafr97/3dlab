@@ -42,7 +42,8 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const sideCenter = new THREE.Vector3();
   const secondCenter = new THREE.Vector3();
   const splitPanes = [sideCenter, secondCenter].map((center) => ({
-    center, anchor: new THREE.Vector2(), screenPivot: new THREE.Vector2(), viewport: new THREE.Vector4()
+    center, silhouetteCenter: new THREE.Vector3(), anchor: new THREE.Vector2(),
+    screenPivot: new THREE.Vector2(), viewport: new THREE.Vector4()
   }));
   const worldPivot = new THREE.Vector3();
   const viewPivot = new THREE.Vector3();
@@ -56,6 +57,29 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const secondSize = new THREE.Vector3();
   let measurementsValid = false;
   let currentArrangement = null;
+  let activePane = 0;
+  let renderedViews = [];
+
+  function drawSplitGizmo(canvasRect) {
+    const [camera, { x, y, width, height }, clip] = renderedViews[activePane];
+    gizmo.draw(camera, { left: canvasRect.left + x, top: canvasRect.bottom - y - height, width, height }, clip);
+  }
+
+  function activatePaneAt(x, y) {
+    if (mode !== "split" || !options.canRotateWithGizmo || gizmo.isDragging()) return;
+    const next = renderedViews.findIndex(([, , rect]) => (
+      x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
+    ));
+    if (next < 0 || next === activePane) return;
+    activePane = next;
+    // Update the hit area before the canvas sees the same pointerdown.
+    if (gizmo.isOpen()) drawSplitGizmo(canvas.getBoundingClientRect());
+  }
+
+  wrapper.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    if (event.target === canvas || layout.contains(event.target)) activatePaneAt(event.clientX, event.clientY);
+  }, { capture: true, passive: true });
 
   function pointCamera(camera, direction, cameraUp = up) {
     camera.position.copy(direction).setLength(40);
@@ -106,6 +130,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     measurementsValid = false;
     currentArrangement = null;
     splitReferenceSize = 0;
+    activePane = 0;
     const { axonometry, split } = framingByMode;
     axonometry.zoom = 1;
     axonometry.goalZoom = 1;
@@ -138,7 +163,10 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     const split = mode === "split";
     layout.hidden = !split;
     wrapper.classList.toggle("figure-split-active", split);
-    if (wasSplit !== split) onViewportChange();
+    if (wasSplit !== split) {
+      renderedViews = [];
+      onViewportChange();
+    }
   }
 
   function zoom(delta) {
@@ -176,10 +204,12 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     silhouetteRotation.copy(root.quaternion);
     // Measure around the figure origin so any world-space translation remains visible.
     transform.compose(origin, root.quaternion, root.scale);
-    measureProjection(sideCamera);
-    bounds.getCenter(sideCenter);
-    measureProjection(secondCamera);
-    bounds.getCenter(secondCenter);
+    [sideCamera, secondCamera].forEach((view, index) => {
+      const { center, silhouetteCenter } = splitPanes[index];
+      measureProjection(view);
+      bounds.getCenter(silhouetteCenter);
+      if (!options.canRotateWithGizmo) center.copy(silhouetteCenter);
+    });
   }
 
   function fitAfterRotation() {
@@ -261,7 +291,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   function pinSplitPivots(views, unitsPerPixel, resetAnchors) {
     root.getWorldPosition(worldPivot);
     for (const [index, [view, { x, y, width, height }]] of views.entries()) {
-      const { anchor, screenPivot, center, viewport } = splitPanes[index];
+      const { anchor, screenPivot, center, silhouetteCenter, viewport } = splitPanes[index];
       const middleX = x + width / 2;
       const middleY = y + height / 2;
       viewPivot.copy(worldPivot).applyMatrix4(view.matrixWorldInverse);
@@ -272,14 +302,18 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
         // Keep the original anchor so returning to a previous layout does not accumulate drift.
         transform.copy(root.matrixWorld);
         measureProjection(view);
-        screenPivot.x = constrainAnchor(anchor.x, x, width,
-          (bounds.min.x - viewPivot.x) / unitsPerPixel, (bounds.max.x - viewPivot.x) / unitsPerPixel);
-        screenPivot.y = constrainAnchor(anchor.y, y, height,
-          (bounds.min.y - viewPivot.y) / unitsPerPixel, (bounds.max.y - viewPivot.y) / unitsPerPixel);
+        if (currentArrangement) {
+          screenPivot.x = constrainAnchor(anchor.x, x, width,
+            (bounds.min.x - viewPivot.x) / unitsPerPixel, (bounds.max.x - viewPivot.x) / unitsPerPixel);
+        } else {
+          screenPivot.y = constrainAnchor(anchor.y, y, height,
+            (bounds.min.y - viewPivot.y) / unitsPerPixel, (bounds.max.y - viewPivot.y) / unitsPerPixel);
+        }
       }
       viewport.set(x, y, width, height);
-      center.set(viewPivot.x + (middleX - screenPivot.x) * unitsPerPixel,
-        viewPivot.y + (middleY - screenPivot.y) * unitsPerPixel, 0);
+      // Align the silhouettes on the shared axis and retain each pane's anchor on the other one.
+      center.x = currentArrangement ? viewPivot.x + (middleX - screenPivot.x) * unitsPerPixel : silhouetteCenter.x;
+      center.y = currentArrangement ? silhouetteCenter.y : viewPivot.y + (middleY - screenPivot.y) * unitsPerPixel;
     }
   }
 
@@ -319,7 +353,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     if (available.width < 2 || available.height < 2) return true;
     if (!gizmo.isTurning() || currentArrangement === null) {
       chooseLayout(Math.round(available.width), Math.round(available.height));
-      if (!options.canRotateWithGizmo) centerSplitSilhouettes();
+      centerSplitSilhouettes();
     }
 
     const viewport = (rect) => {
@@ -331,11 +365,10 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
         height: Math.round(canvasRect.bottom - rect.top) - y
       };
     };
-    const sideRect = sidePane.getBoundingClientRect();
-    const views = [
-      [sideCamera, viewport(sideRect)],
-      [secondCamera, viewport(secondPane.getBoundingClientRect())],
-    ];
+    const views = [[sideCamera, sidePane], [secondCamera, secondPane]].map(([camera, pane]) => {
+      const rect = pane.getBoundingClientRect();
+      return [camera, viewport(rect), rect];
+    });
     const [, sideViewport] = views[0];
     const [, secondViewport] = views[1];
     if (views.some(([, pane]) => pane.width < 2 || pane.height < 2)) return true;
@@ -368,12 +401,11 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
       renderer.setScissor(oldScissor);
       renderer.setScissorTest(oldScissorTest);
     }
-    if (gizmo.isOpen()) {
-      const { x, y, width, height } = sideViewport;
-      gizmo.draw(sideCamera, { left: canvasRect.left + x, top: canvasRect.bottom - y - height, width, height }, sideRect);
-    }
+    renderedViews = views;
+    if (gizmo.isOpen()) drawSplitGizmo(canvasRect);
     return true;
   }
 
-  return { reset, setMode, zoom, pan, render, fitAfterRotation, isSplit: () => mode === "split", hasFixedCamera: () => mode !== "perspective" };
+  return { reset, setMode, zoom, pan, render, fitAfterRotation, activatePaneAt,
+    isSplit: () => mode === "split", hasFixedCamera: () => mode !== "perspective" };
 }
