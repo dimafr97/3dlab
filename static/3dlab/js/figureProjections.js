@@ -100,6 +100,8 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   }
 
   function pointPaneCameras() {
+    // Keep the top view's horizontal axis aligned with the elevation it accompanies.
+    topUp.copy(viewsInPanes.includes("front") ? frontDirection : sideDirection).negate();
     [sideCamera, secondCamera].forEach((camera, index) => {
       switch (viewsInPanes[index]) {
         case "side": pointCamera(camera, sideDirection); break;
@@ -151,7 +153,6 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
         : new THREE.Vector3(0, 0, 1).applyAxisAngle(up, root.rotation.y);
       sideDirection.copy(side).normalize();
       frontDirection.crossVectors(up, sideDirection);
-      topUp.copy(sideDirection).negate();
       viewsInPanes[0] = "side";
       viewsInPanes[1] = "top";
       pointPaneCameras();
