@@ -165,6 +165,14 @@ export function createFigure(figureId) {
   const initialIndex = scaleFactors ? 0 : ratioDenominators.indexOf(initialDenominator);
   const baseSizeForPreset = (value) => scaleFactors ? referenceSize * value : referenceSize / value;
   const initialBaseSize = baseSizeForPreset(presetValues[initialIndex]);
+  const applyScale = (scale, baseSize) => {
+    const factor = baseSize / initialBaseSize;
+    if (scaleFactors) scale.setScalar(factor);
+    else scaleBase(scale, factor);
+  };
+  const splitLayoutScale = new THREE.Vector3();
+  applyScale(splitLayoutScale, baseSizeForPreset(presetValues[Math.floor((presetValues.length - 1) / 2)]));
+
   let dimensions = getDimensions(initialBaseSize, length, referenceSize);
   let presetIndex = initialIndex;
 
@@ -183,6 +191,8 @@ export function createFigure(figureId) {
   return {
     root,
     fitScale,
+    splitLayoutScale,
+    canTestSplitRotation: figureId === "cylinder",
     endFocus: zoomToEnd
       ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
       : undefined,
@@ -216,12 +226,7 @@ export function createFigure(figureId) {
       if (!Number.isFinite(value) || value <= 0) return;
 
       const baseSize = baseSizeForPreset(value);
-      const baseScale = baseSize / initialBaseSize;
-      if (scaleFactors) {
-        root.scale.setScalar(baseScale);
-      } else {
-        scaleBase(root.scale, baseScale);
-      }
+      applyScale(root.scale, baseSize);
       dimensions = getDimensions(baseSize, length, referenceSize);
       presetIndex = index;
     },

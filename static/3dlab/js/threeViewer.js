@@ -9,6 +9,8 @@ import { cachedFetch } from "./cache/cachedFetch.js";
 import { resolveAssetUrl } from "./assetUrl.js";
 import { createOutlinePass, OUTLINE_MASK_GLSL } from "./outlinePass.js";
 
+import { createFigureProjections } from "./figureProjections.js";
+
 let scene = null;
 let camera = null;
 let renderer = null;
@@ -16,6 +18,7 @@ let renderer = null;
 let currentModel = null;
 let endOrbit = null;
 let figureOutline = null;
+let figureProjections = null;
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
 let sceneLights = [];
@@ -144,6 +147,10 @@ cadLineMat.resolution.set(
   renderer.shadowMap.enabled = true;
 
   setupLights();
+  figureProjections = createFigureProjections(canvas, resize);
+  new ResizeObserver(() => {
+    if (figureProjections.isSplit()) resize();
+  }).observe(canvas.parentElement);
   initControls(canvas);
 
 renderer.setAnimationLoop(() => {
@@ -156,7 +163,7 @@ renderer.setAnimationLoop(() => {
 
   if (insetBlendEnabled) {
     renderWithInsetBlend();  // ✅ всегда через композит, даже при 0 и 1
-  } else {
+  } else if (!figureProjections.render(renderer, scene, figureOutline)) {
     renderer.render(scene, camera);
     figureOutline?.render(renderer, scene, camera);
   }
@@ -174,7 +181,11 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 });
 }
 
-export function setModel(root, { outline = false, construction, endFocus, fitScale = 1 } = {}) {
+export function setFigureView(mode) {
+  figureProjections?.setMode(mode);
+}
+
+export function setModel(root, { outline = false, construction, endFocus, fitScale = 1, splitLayoutScale, canTestSplitRotation = false } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
@@ -183,6 +194,7 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
   endOrbit = null;
   scene.add(currentModel);
   setFigureOutline(outline ? root : null, construction);
+  figureProjections?.reset(outline ? root : null, { splitLayoutScale, canTestSplitRotation });
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;
@@ -209,6 +221,7 @@ export function clearModel(options = {}) {
 
   endOrbit = null;
   setFigureOutline(null);
+  figureProjections?.reset();
   if (currentModel) {
     scene.remove(currentModel);
     currentModel = null;
@@ -290,6 +303,9 @@ function setupEndOrbit(root, { offset, radius }) {
 
   state.minRadius = Math.max(state.minRadius, Math.min(capFitDistance, state.radius * 0.95));
   endOrbit = {
+    root,
+    localOffset: offset,
+    rotation: root.quaternion.clone(),
     center,
     offset: worldOffset,
     overviewRadius: state.radius,
@@ -464,7 +480,13 @@ function updateCameraPosition() {
   const y = r * Math.sin(state.rotX);
 
   if (endOrbit) {
-    const { center, offset, overviewRadius } = endOrbit;
+    const { root, localOffset, rotation, center, offset, overviewRadius } = endOrbit;
+    root.getWorldPosition(center);
+    root.localToWorld(offset.copy(localOffset)).sub(center);
+    if (!rotation.equals(root.quaternion)) {
+      rotation.copy(root.quaternion);
+      endOrbit.side = 0;
+    }
     // Both zoom directions use the same distance-to-target mapping.
     const progress = 1 - THREE.MathUtils.smoothstep(r, state.minRadius, overviewRadius);
     if (progress === 0) {
@@ -496,10 +518,13 @@ camera.lookAt(tx, ty, tz);
 }
 
 export function resize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const split = figureProjections?.isSplit();
+  const width = Math.max(1, split ? renderer.domElement.clientWidth : window.innerWidth);
+  const height = Math.max(1, split ? renderer.domElement.clientHeight : window.innerHeight);
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
 
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(width, height, !split);
 
   if (cadLineMat) {
     cadLineMat.resolution.set(
@@ -1438,8 +1463,10 @@ export function setRoomsFlatMode(enabled, root = currentModel) {
 }
 
 function applyZoomDelta(delta) {
+  if (figureProjections?.zoom(delta)) return;
   const radius = endOrbit?.goalRadius ?? state.radius;
-  const next = THREE.MathUtils.clamp(radius + delta, state.minRadius, state.maxRadius);
+  const speed = figureOutline ? 2 : 1;
+  const next = THREE.MathUtils.clamp(radius + delta * speed, state.minRadius, state.maxRadius);
   if (endOrbit) endOrbit.goalRadius = next;
   else state.radius = next;
 }
@@ -1467,6 +1494,11 @@ function initControls(canvas) {
 
     lastX = e.clientX;
     lastY = e.clientY;
+
+    if (figureProjections?.hasFixedCamera()) {
+      figureProjections.pan(dx, dy);
+      return;
+    }
 
 const rotSpeed = 0.005;
 
@@ -1496,7 +1528,11 @@ canvas.addEventListener("wheel", (e) => {
       lastY = e.touches[0].clientY;
     } else if (e.touches.length === 2) {
       touchMode = "zoom";
-      lastPinch = pinch(e.touches[0], e.touches[1]);
+      const first = e.touches[0];
+      const second = e.touches[1];
+      lastPinch = pinch(first, second);
+      lastX = (first.clientX + second.clientX) / 2;
+      lastY = (first.clientY + second.clientY) / 2;
     }
   }, { passive: false });
 
@@ -1512,6 +1548,11 @@ canvas.addEventListener("wheel", (e) => {
       lastX = t.clientX;
       lastY = t.clientY;
 
+      if (figureProjections?.hasFixedCamera()) {
+        figureProjections.pan(dx, dy);
+        return;
+      }
+
 const rotSpeed = 0.008;
 
 state.targetRotY += dx * -rotSpeed;
@@ -1524,11 +1565,16 @@ state.targetRotX += dy * rotSpeed;
     }
 
 if (touchMode === "zoom" && e.touches.length === 2) {
-  const dist = pinch(e.touches[0], e.touches[1]);
+  const first = e.touches[0];
+  const second = e.touches[1];
+  const dist = pinch(first, second);
   const delta = (lastPinch - dist) * (roomsFlatMode ? 0.0015 : 0.01);
-
+  const x = (first.clientX + second.clientX) / 2;
+  const y = (first.clientY + second.clientY) / 2;
+  figureProjections?.pan(x - lastX, y - lastY);
   lastPinch = dist;
-
+  lastX = x;
+  lastY = y;
   applyZoomDelta(delta);
 }
   }, { passive: false });

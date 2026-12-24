@@ -29,13 +29,14 @@ float outlineMask(vec2 uv) {
 }
 `;
 
-function createHiddenEdges(figure, depthTexture, resolution) {
+function createHiddenEdges(figure, depthTexture, resolution, viewportOrigin) {
   // Keep the cylinder's rims and omit the shallow seams between its segments.
   const geometry = new THREE.EdgesGeometry(figure.geometry, 15);
   const material = new THREE.ShaderMaterial({
     uniforms: {
       tDepth: { value: depthTexture },
       uResolution: { value: resolution },
+      uViewportOrigin: { value: viewportOrigin },
       uOpacity: { value: 0 }
     },
     vertexShader: `
@@ -46,10 +47,11 @@ function createHiddenEdges(figure, depthTexture, resolution) {
     fragmentShader: `
       uniform sampler2D tDepth;
       uniform vec2 uResolution;
+      uniform vec2 uViewportOrigin;
       uniform float uOpacity;
 
       void main() {
-        vec2 uv = gl_FragCoord.xy / uResolution;
+        vec2 uv = (gl_FragCoord.xy - uViewportOrigin) / uResolution;
         vec2 dx = vec2(1.0 / uResolution.x, 0.0);
         vec2 dy = vec2(0.0, 1.0 / uResolution.y);
         // Check adjacent samples too: a line and a filled face can cover different pixels.
@@ -103,18 +105,19 @@ function createConstructionLines(specs) {
 
 export function createOutlinePass(figure, construction) {
   const size = new THREE.Vector2();
+  const viewport = new THREE.Vector4();
+  const viewportOrigin = new THREE.Vector2();
   const normals = new THREE.MeshNormalMaterial();
-  const target = new THREE.WebGLRenderTarget(1, 1, {
-    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedShortType)
-  });
+  // Separate buffers for differently sized panes avoid reallocating on each pass.
+  const targets = [];
   const overlay = new THREE.Scene();
   let hiddenEdges = null;
   let constructionLines = null;
   const geometry = new THREE.PlaneGeometry(2, 2);
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      tN: { value: target.texture },
-      tDepth: { value: target.depthTexture },
+      tN: { value: null },
+      tDepth: { value: null },
       uTexel: { value: new THREE.Vector2() },
       uDepthK: { value: 1 },
       uNormK: { value: 1 }
@@ -143,12 +146,18 @@ export function createOutlinePass(figure, construction) {
   overlay.add(quad);
 
   return {
-    render(renderer, scene, camera) {
-      renderer.getDrawingBufferSize(size);
-      const width = Math.max(1, size.x);
-      const height = Math.max(1, size.y);
+    render(renderer, scene, camera, slot = 0) {
+      const target = targets[slot] ??= new THREE.WebGLRenderTarget(1, 1, {
+        depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedShortType)
+      });
+      renderer.getCurrentViewport(viewport);
+      viewportOrigin.set(viewport.x, viewport.y);
+      const width = Math.max(1, viewport.z);
+      const height = Math.max(1, viewport.w);
       size.set(width, height);
       target.setSize(width, height);
+      material.uniforms.tN.value = target.texture;
+      material.uniforms.tDepth.value = target.depthTexture;
       material.uniforms.uTexel.value.set(2 / width, 2 / height);
 
       const previousTarget = renderer.getRenderTarget();
@@ -163,9 +172,10 @@ export function createOutlinePass(figure, construction) {
         const hiddenEdgeOpacity = 1 - figure.material.opacity;
         if (hiddenEdgeOpacity > 0) {
           if (!hiddenEdges) {
-            hiddenEdges = createHiddenEdges(figure, target.depthTexture, size);
+            hiddenEdges = createHiddenEdges(figure, target.depthTexture, size, viewportOrigin);
             overlay.add(hiddenEdges);
           }
+          hiddenEdges.material.uniforms.tDepth.value = target.depthTexture;
           hiddenEdges.matrix.copy(figure.matrixWorld);
           hiddenEdges.matrixWorldNeedsUpdate = true;
           hiddenEdges.material.uniforms.uOpacity.value = hiddenEdgeOpacity;
@@ -198,7 +208,7 @@ export function createOutlinePass(figure, construction) {
       }
     },
     dispose() {
-      target.dispose();
+      targets.forEach((target) => target.dispose());
       normals.dispose();
       geometry.dispose();
       material.dispose();

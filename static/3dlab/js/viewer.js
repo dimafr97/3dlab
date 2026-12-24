@@ -10,7 +10,8 @@ import {
   setModel as threeSetModel,
   clearModel as threeClearModel,
   resize as threeResize,
-  setNeutralLighting
+  setNeutralLighting,
+  setFigureView
 } from "./threeViewer.js";
 import { initScheme, setSchemeImages, activateScheme, deactivateScheme, resetSchemeView } from "./scheme.js";
 import { initVideo, setVideoList, activateVideo, deactivateVideo } from "./video.js";
@@ -352,15 +353,18 @@ function openUniversalArch(modelItem, card) {
   startModelLoading(meta);
 }
 
-function openFigureModel(modelItem, card) {
-  if (activeFigure?.cardId === card.id) return;
+function openFigureModel(modelItem, card, view = "perspective") {
+  if (activeFigure?.cardId === card.id) {
+    setFigureView(view);
+    return;
+  }
 
   const figure = createFigure(modelItem?.figureId);
   if (!figure) return;
 
   clearFigure();
   activeFigure = { cardId: card.id, figure };
-  dom.modelLabelEl.textContent = card.title;
+  dom.viewerWrapperEl.classList.add("figure-card-open");
   hideGallery();
   showViewer();
   hideLoading();
@@ -370,14 +374,18 @@ function openFigureModel(modelItem, card) {
     outline: true,
     construction: figure.construction,
     endFocus: figure.endFocus,
-    fitScale: figure.fitScale
+    fitScale: figure.fitScale,
+    splitLayoutScale: figure.splitLayoutScale,
+    canTestSplitRotation: figure.canTestSplitRotation
   });
   figureControls?.show(figure);
+  setFigureView(view);
 }
 
 function clearFigure() {
   if (!activeFigure) return;
   setNeutralLighting(false);
+  dom.viewerWrapperEl.classList.remove("figure-card-open");
   figureControls?.hide();
   activeFigure.figure.root.removeFromParent();
   activeFigure.figure.dispose();
