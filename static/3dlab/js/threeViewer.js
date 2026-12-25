@@ -10,6 +10,7 @@ import { resolveAssetUrl } from "./assetUrl.js";
 import { createOutlinePass, OUTLINE_MASK_GLSL } from "./outlinePass.js";
 
 import { createFigureProjections } from "./figureProjections.js";
+import { createFigureRotationGizmo } from "./figureRotationGizmo.js";
 
 let scene = null;
 let camera = null;
@@ -19,6 +20,9 @@ let currentModel = null;
 let endOrbit = null;
 let figureOutline = null;
 let figureProjections = null;
+let rotationGizmo = null;
+let fitPerspectiveOnRender = false;
+let perspectiveFitRadius = null;
 // ===== Rooms flat mode =====
 let roomsFlatMode = false;
 let sceneLights = [];
@@ -147,17 +151,27 @@ cadLineMat.resolution.set(
   renderer.shadowMap.enabled = true;
 
   setupLights();
-  figureProjections = createFigureProjections(canvas, resize);
+  rotationGizmo = createFigureRotationGizmo(canvas, () => {
+    fitPerspectiveOnRender = true;
+    figureProjections.fitAfterRotation();
+  });
+  figureProjections = createFigureProjections(canvas, resize, rotationGizmo);
   new ResizeObserver(() => {
     if (figureProjections.isSplit()) resize();
   }).observe(canvas.parentElement);
   initControls(canvas);
 
-renderer.setAnimationLoop(() => {
-  state.rotX += (state.targetRotX - state.rotX) * 0.22;
-  state.rotY += (state.targetRotY - state.rotY) * 0.22;
-
-  updateCameraPosition();
+renderer.setAnimationLoop((time) => {
+  rotationGizmo.update(time);
+  if (!rotationGizmo.isTurning()) {
+    state.rotX += (state.targetRotX - state.rotX) * 0.22;
+    state.rotY += (state.targetRotY - state.rotY) * 0.22;
+    updateCameraPosition();
+    if (fitPerspectiveOnRender && !figureProjections.hasFixedCamera()) {
+      fitPerspectiveOnRender = false;
+      fitPerspectiveAfterRotation();
+    }
+  }
     // обновляем толщину силуэта под текущий zoom (примерно px)
 
 
@@ -166,6 +180,7 @@ renderer.setAnimationLoop(() => {
   } else if (!figureProjections.render(renderer, scene, figureOutline)) {
     renderer.render(scene, camera);
     figureOutline?.render(renderer, scene, camera);
+    if (rotationGizmo.isOpen()) rotationGizmo.draw(camera, canvas.getBoundingClientRect());
   }
 
 // ✅ CAD поверх финального кадра (НЕ очищаем экран повторно)
@@ -182,10 +197,11 @@ if (document.body.classList.contains("inset-mode") && cadScene && cadGroup && ca
 }
 
 export function setFigureView(mode) {
+  rotationGizmo?.finish();
   figureProjections?.setMode(mode);
 }
 
-export function setModel(root, { outline = false, construction, endFocus, fitScale = 1, splitLayoutScale, canTestSplitRotation = false } = {}) {
+export function setModel(root, { outline = false, construction, endFocus, fitScale = 1, splitLayoutScale, canRotateWithGizmo = false } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
   }
@@ -193,8 +209,11 @@ export function setModel(root, { outline = false, construction, endFocus, fitSca
   currentModel = root;
   endOrbit = null;
   scene.add(currentModel);
+  rotationGizmo?.setModel(canRotateWithGizmo ? root : null);
+  fitPerspectiveOnRender = false;
+  perspectiveFitRadius = null;
   setFigureOutline(outline ? root : null, construction);
-  figureProjections?.reset(outline ? root : null, { splitLayoutScale, canTestSplitRotation });
+  figureProjections?.reset(outline ? root : null, { splitLayoutScale, canRotateWithGizmo });
 
   state.targetRotX = 0.10;
   state.targetRotY = 0.00;
@@ -220,6 +239,9 @@ export function clearModel(options = {}) {
   if (!scene) return;
 
   endOrbit = null;
+  rotationGizmo?.setModel(null);
+  fitPerspectiveOnRender = false;
+  perspectiveFitRadius = null;
   setFigureOutline(null);
   figureProjections?.reset();
   if (currentModel) {
@@ -312,6 +334,54 @@ function setupEndOrbit(root, { offset, radius }) {
     goalRadius: state.radius,
     side: 0
   };
+}
+
+function endOrbitProgress(radius) {
+  return 1 - THREE.MathUtils.smoothstep(radius, state.minRadius, endOrbit.overviewRadius);
+}
+
+function fitPerspectiveAfterRotation() {
+  currentModel.updateWorldMatrix(true, false);
+  camera.updateMatrixWorld();
+  const toCamera = new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, currentModel.matrixWorld);
+  const coordinates = currentModel.geometry.attributes.position;
+  const vertices = Array.from({ length: coordinates.count }, (_, index) => (
+    new THREE.Vector3().fromBufferAttribute(coordinates, index).applyMatrix4(toCamera)
+  ));
+  const cameraRotation = new THREE.Matrix3().setFromMatrix4(camera.matrixWorldInverse);
+  const targetShift = endOrbit ? endOrbit.offset.clone().applyMatrix3(cameraRotation).multiplyScalar(endOrbit.side) : null;
+  const progress = endOrbit ? endOrbitProgress(state.radius) : 0;
+  const viewport = renderer.domElement.getBoundingClientRect();
+  const stage = renderer.domElement.parentElement.getBoundingClientRect();
+  const toolbar = renderer.domElement.closest(".viewer-wrapper").querySelector(".viewer-toolbar").getBoundingClientRect();
+  const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const tanX = tanY * camera.aspect;
+  const margin = 12;
+  const left = (2 * (Math.max(0, stage.left) + margin - viewport.left) / viewport.width - 1) * tanX;
+  const right = (2 * (Math.min(window.innerWidth, stage.right) - margin - viewport.left) / viewport.width - 1) * tanX;
+  const top = (1 - 2 * (Math.max(0, stage.top, toolbar.bottom) + margin - viewport.top) / viewport.height) * tanY;
+  const bottom = (1 - 2 * (Math.min(window.innerHeight, stage.bottom) - margin - viewport.top) / viewport.height) * tanY;
+  const fits = (radius) => {
+    const shift = targetShift?.clone().multiplyScalar(endOrbitProgress(radius) - progress);
+    return vertices.every(({ x, y, z }) => {
+      const depth = -z + radius - state.radius + (shift?.z ?? 0);
+      const horizontal = (x - (shift?.x ?? 0)) / depth;
+      const vertical = (y - (shift?.y ?? 0)) / depth;
+      return depth >= camera.near && horizontal >= left && horizontal <= right && vertical >= bottom && vertical <= top;
+    });
+  };
+
+  let lower = endOrbit?.goalRadius ?? (perspectiveFitRadius ?? state.radius);
+  if (left >= 0 || right <= 0 || bottom >= 0 || top <= 0 || fits(lower)) return;
+  let upper = state.maxRadius;
+  // Keep the existing zoom range, even for an unusually narrow viewport.
+  for (let index = 0; index < 14; index += 1) {
+    const middle = (lower + upper) / 2;
+    if (fits(middle)) upper = middle;
+    else lower = middle;
+  }
+  if (endOrbit) endOrbit.goalRadius = upper;
+  else perspectiveFitRadius = upper;
 }
 
 function findHelperObject(root, name) {
@@ -467,11 +537,13 @@ state.maxRadius = radius * 2.5;
 }
 
 function updateCameraPosition() {
-  if (endOrbit) {
-    const remaining = endOrbit.goalRadius - state.radius;
+  const goal = endOrbit?.goalRadius ?? perspectiveFitRadius;
+  if (goal !== null) {
+    const remaining = goal - state.radius;
     state.radius = Math.abs(remaining) < 0.0001
-      ? endOrbit.goalRadius
+      ? goal
       : state.radius + remaining * 0.25;
+    if (state.radius === perspectiveFitRadius) perspectiveFitRadius = null;
   }
   const r = state.radius;
 
@@ -480,7 +552,7 @@ function updateCameraPosition() {
   const y = r * Math.sin(state.rotX);
 
   if (endOrbit) {
-    const { root, localOffset, rotation, center, offset, overviewRadius } = endOrbit;
+    const { root, localOffset, rotation, center, offset } = endOrbit;
     root.getWorldPosition(center);
     root.localToWorld(offset.copy(localOffset)).sub(center);
     if (!rotation.equals(root.quaternion)) {
@@ -488,7 +560,7 @@ function updateCameraPosition() {
       endOrbit.side = 0;
     }
     // Both zoom directions use the same distance-to-target mapping.
-    const progress = 1 - THREE.MathUtils.smoothstep(r, state.minRadius, overviewRadius);
+    const progress = endOrbitProgress(r);
     if (progress === 0) {
       endOrbit.side = 0;
     } else if (endOrbit.side === 0) {
@@ -1463,7 +1535,9 @@ export function setRoomsFlatMode(enabled, root = currentModel) {
 }
 
 function applyZoomDelta(delta) {
+  if (rotationGizmo?.isTurning()) return;
   if (figureProjections?.zoom(delta)) return;
+  perspectiveFitRadius = null;
   const radius = endOrbit?.goalRadius ?? state.radius;
   const speed = figureOutline ? 2 : 1;
   const next = THREE.MathUtils.clamp(radius + delta * speed, state.minRadius, state.maxRadius);
@@ -1479,6 +1553,7 @@ function initControls(canvas) {
   let lastPinch = 0;
 
   canvas.addEventListener("mousedown", (e) => {
+    if (rotationGizmo.isTurning()) return;
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
@@ -1513,6 +1588,7 @@ state.targetRotX += dy * rotSpeed;
 
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
+  figureProjections?.activatePaneAt(e.clientX, e.clientY);
 
   const delta = e.deltaY * (roomsFlatMode ? 0.00025 : 0.002);
 
@@ -1521,6 +1597,13 @@ canvas.addEventListener("wheel", (e) => {
 
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
+    if (e.touches.length === 2 && figureProjections?.isSplit() && rotationGizmo.isDragging()) {
+      rotationGizmo.finish();
+    }
+    if (rotationGizmo.isTurning()) {
+      touchMode = null;
+      return;
+    }
 
     if (e.touches.length === 1) {
       touchMode = "rotate";
@@ -1533,11 +1616,12 @@ canvas.addEventListener("wheel", (e) => {
       lastPinch = pinch(first, second);
       lastX = (first.clientX + second.clientX) / 2;
       lastY = (first.clientY + second.clientY) / 2;
+      figureProjections?.activatePaneAt(lastX, lastY);
     }
   }, { passive: false });
 
   canvas.addEventListener("touchmove", (e) => {
-    if (!touchMode) return;
+    if (!touchMode || rotationGizmo.isTurning()) return;
     e.preventDefault();
 
     if (touchMode === "rotate" && e.touches.length === 1) {
