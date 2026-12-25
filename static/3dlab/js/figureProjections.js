@@ -42,13 +42,12 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const sideCenter = new THREE.Vector3();
   const secondCenter = new THREE.Vector3();
   const splitPanes = [sideCenter, secondCenter].map((center) => ({
-    center, bounds: new THREE.Box3(), anchor: new THREE.Vector2(), screenPivot: new THREE.Vector2()
+    center, bounds: new THREE.Box3()
   }));
   const worldPivot = new THREE.Vector3();
   const viewPivot = new THREE.Vector3();
   let splitReferenceSize = 0;
   let splitFitUnits = 0;
-  let framedArrangement = null;
   let axonUnitsPerPixel = 1;
   const transform = new THREE.Matrix4();
   const localToView = new THREE.Matrix4();
@@ -285,42 +284,23 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
     layout.style.setProperty("--figure-split-first", `${selected.share * 100}%`);
   }
 
-  function keepGizmoInside(anchor, start, size) {
-    const inset = Math.min(gizmo.viewportInset, size / 2);
-    return THREE.MathUtils.clamp(anchor, start + inset, start + size - inset);
-  }
-
   function frameSplitPivots(views, baseUnits, zoom, resetFit) {
     if (resetFit) splitFitUnits = 0;
-    const resetAnchors = resetFit || framedArrangement !== currentArrangement;
-    framedArrangement = currentArrangement;
 
+    root.getWorldPosition(worldPivot);
     let requiredUnits = baseUnits;
-    for (const [index, [, { x, y, width, height }]] of views.entries()) {
-      const { anchor, screenPivot, bounds } = splitPanes[index];
-      const middleX = x + width / 2;
-      const middleY = y + height / 2;
-      if (resetAnchors) anchor.set(middleX, middleY);
-      screenPivot.x = currentArrangement ? keepGizmoInside(anchor.x, x, width) : middleX;
-      screenPivot.y = currentArrangement ? middleY : keepGizmoInside(anchor.y, y, height);
-
+    for (const [index, [view, { width, height }]] of views.entries()) {
+      const { center, bounds } = splitPanes[index];
+      // The shared world pivot projects to the center of each pane at its current size.
+      center.copy(worldPivot).applyMatrix4(view.matrixWorldInverse);
       const margin = Math.min(10, width / 4, height / 4);
       requiredUnits = Math.max(requiredUnits,
-        -bounds.min.x / (screenPivot.x - x - margin), bounds.max.x / (x + width - screenPivot.x - margin),
-        -bounds.min.y / (screenPivot.y - y - margin), bounds.max.y / (y + height - screenPivot.y - margin));
+        Math.max(-bounds.min.x, bounds.max.x) / (width / 2 - margin),
+        Math.max(-bounds.min.y, bounds.max.y) / (height / 2 - margin));
     }
     // Fit both views at the same scale. Retain any needed clearance through successive turns.
     splitFitUnits = Math.max(splitFitUnits, requiredUnits);
-    const unitsPerPixel = splitFitUnits * zoom;
-
-    root.getWorldPosition(worldPivot);
-    for (const [index, [view, { x, y, width, height }]] of views.entries()) {
-      const { screenPivot, center } = splitPanes[index];
-      viewPivot.copy(worldPivot).applyMatrix4(view.matrixWorldInverse);
-      center.set(viewPivot.x + (x + width / 2 - screenPivot.x) * unitsPerPixel,
-        viewPivot.y + (y + height / 2 - screenPivot.y) * unitsPerPixel, 0);
-    }
-    return unitsPerPixel;
+    return splitFitUnits * zoom;
   }
 
   function renderView(renderer, scene, outline, camera, width, height, unitsPerPixel, outlineSlot = 0) {
