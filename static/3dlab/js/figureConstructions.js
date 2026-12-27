@@ -47,6 +47,7 @@ export function roundPlateConstruction({ diameter, height }) {
   const upper = rectangle(radius, radius, top);
   const positions = boxEdges(lower, upper);
   addDiagonals(positions, lower);
+  addDiagonals(positions, upper);
   const topIndices = [];
   for (let index = 1; index < positions.length; index += 3) {
     if (positions[index] === top) topIndices.push(index);
