@@ -38,6 +38,16 @@ function createPyramidGeometry({ side, height }) {
   return geometry;
 }
 
+function oppositeBases(size, axis = "y") {
+  const center = new THREE.Vector3();
+  center[axis] = size / 2;
+  return [center, center.clone().negate()];
+}
+
+function lowerBase({ height }) {
+  return [new THREE.Vector3(0, -height / 2, 0)];
+}
+
 const PLATE_SCALE = {
   length: 0.75,
   ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
@@ -56,7 +66,7 @@ const UNIFORM_SCALE = {
 const FIGURES = {
   cylinder: {
     length: 2,
-    zoomToEnd: true,
+    fitBaseRadius: ({ diameter }) => diameter / 2,
     ratioDenominators: [6, 3, 2, 1.5, 1],
     initialDenominator: 2,
     ratioLabel: "Соотношение диаметра к длине",
@@ -68,6 +78,7 @@ const FIGURES = {
   cone: {
     ...UNIFORM_SCALE,
     getDimensions: (diameter) => ({ diameter, height: diameter * 1.5 }),
+    getBaseCenters: lowerBase,
     createConstruction: coneConstruction,
     createGeometry: ({ diameter, height }) =>
       new THREE.ConeGeometry(diameter / 2, height, 64)
@@ -75,6 +86,7 @@ const FIGURES = {
   cube: {
     ...UNIFORM_SCALE,
     getDimensions: (side) => ({ side }),
+    getBaseCenters: null,
     createGeometry: ({ side }) => new THREE.BoxGeometry(side, side, side)
   },
   parallelepiped: {
@@ -97,6 +109,7 @@ const FIGURES = {
   pyramid: {
     ...UNIFORM_SCALE,
     getDimensions: (side) => ({ side, height: side * 1.5 }),
+    getBaseCenters: lowerBase,
     createGeometry: createPyramidGeometry
   },
   hexagonalPrism: {
@@ -116,6 +129,7 @@ const FIGURES = {
     ratioLabel: "Соотношение глубины торца к его высоте",
     yaw: Math.PI / 8,
     getDimensions: (depth, length, height) => ({ depth, length, height }),
+    getBaseCenters: ({ depth }) => oppositeBases(depth, "z"),
     createConstruction: rectangularPlateConstruction,
     createGeometry: ({ depth, length, height }) => new THREE.BoxGeometry(height, length, depth),
     scaleBase: (scale, factor) => scale.set(1, 1, factor)
@@ -125,6 +139,7 @@ const FIGURES = {
     roll: 0,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
+    getBaseCenters: ({ height }) => oppositeBases(height),
     createConstruction: roundPlateConstruction,
     createGeometry: ({ diameter, height }) =>
       new THREE.CylinderGeometry(diameter / 2, diameter / 2, height, 64)
@@ -134,6 +149,7 @@ const FIGURES = {
     roll: 0,
     ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
     getDimensions: (side, height) => ({ side, height }),
+    getBaseCenters: ({ height }) => oppositeBases(height),
     createGeometry: ({ side, height }) => new THREE.BoxGeometry(side, height, side)
   },
   triangularPlate: {
@@ -159,7 +175,8 @@ export function createFigure(figureId) {
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
     fitScale = 1,
-    getDimensions, createGeometry, createConstruction, zoomToEnd, yaw = -Math.PI / 8, roll = -Math.PI / 2,
+    getDimensions, createGeometry, createConstruction, fitBaseRadius, yaw = -Math.PI / 8, roll = -Math.PI / 2,
+    getBaseCenters = ({ length }) => oppositeBases(length),
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
   const presetValues = scaleFactors ?? ratioDenominators;
@@ -196,8 +213,8 @@ export function createFigure(figureId) {
     root,
     fitScale,
     splitLayoutScale,
-    endFocus: zoomToEnd
-      ? { offset: new THREE.Vector3(0, length / 2, 0), radius: initialBaseSize / 2 }
+    endFocus: getBaseCenters
+      ? { offsets: getBaseCenters(dimensions), radius: fitBaseRadius?.(dimensions) }
       : undefined,
     construction: createConstruction?.(dimensions),
     presetLabels,
