@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { cylinderConstruction } from "./cylinderConstruction.js";
-import { coneConstruction, rectangularPlateConstruction, roundPlateConstruction } from "./figureConstructions.js";
+import {
+  coneConstruction, rectangularPlateConstruction, roundPlateConstruction, squarePlateConstruction
+} from "./figureConstructions.js";
 
 function extrudeBase(shape, length) {
   // Center the extrusion and align its length with the mesh's local Y axis.
@@ -38,10 +40,8 @@ function createPyramidGeometry({ side, height }) {
   return geometry;
 }
 
-function oppositeBases(size, axis = "y") {
-  const center = new THREE.Vector3();
-  center[axis] = size / 2;
-  return [center, center.clone().negate()];
+function oppositeBases(size) {
+  return [new THREE.Vector3(0, size / 2, 0), new THREE.Vector3(0, -size / 2, 0)];
 }
 
 function lowerBase({ height }) {
@@ -129,7 +129,6 @@ const FIGURES = {
     ratioLabel: "Соотношение глубины торца к его высоте",
     yaw: Math.PI / 8,
     getDimensions: (depth, length, height) => ({ depth, length, height }),
-    getBaseCenters: ({ depth }) => oppositeBases(depth, "z"),
     createConstruction: rectangularPlateConstruction,
     createGeometry: ({ depth, length, height }) => new THREE.BoxGeometry(height, length, depth),
     scaleBase: (scale, factor) => scale.set(1, 1, factor)
@@ -150,6 +149,7 @@ const FIGURES = {
     ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
     getDimensions: (side, height) => ({ side, height }),
     getBaseCenters: ({ height }) => oppositeBases(height),
+    createConstruction: squarePlateConstruction,
     createGeometry: ({ side, height }) => new THREE.BoxGeometry(side, height, side)
   },
   triangularPlate: {

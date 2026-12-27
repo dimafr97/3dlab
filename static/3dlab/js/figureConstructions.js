@@ -39,12 +39,12 @@ export function coneConstruction({ diameter, height }) {
   ];
 }
 
-export function roundPlateConstruction({ diameter, height }) {
-  const radius = diameter / 2;
+function cubicPlateFrame(side, height) {
+  const halfSide = side / 2;
   const bottom = -height / 2;
-  const top = bottom + diameter;
-  const lower = rectangle(radius, radius, bottom);
-  const upper = rectangle(radius, radius, top);
+  const top = bottom + side;
+  const lower = rectangle(halfSide, halfSide, bottom);
+  const upper = rectangle(halfSide, halfSide, top);
   const positions = boxEdges(lower, upper);
   addDiagonals(positions, lower);
   addDiagonals(positions, upper);
@@ -55,18 +55,27 @@ export function roundPlateConstruction({ diameter, height }) {
 
   function updatePositions(positions, figureMatrix) {
     const m = figureMatrix.elements;
-    const radialScale = Math.hypot(m[0], m[1], m[2]);
+    const baseScale = Math.hypot(m[0], m[1], m[2]);
     const thicknessScale = Math.hypot(m[4], m[5], m[6]);
-    const top = Math.fround(bottom + diameter * radialScale / thicknessScale);
+    const top = Math.fround(bottom + side * baseScale / thicknessScale);
     if (positions[topIndices[0]] === top) return false;
     for (const index of topIndices) positions[index] = top;
     return true;
   }
 
+  return { color: FRAME_COLOR, positions, updatePositions };
+}
+
+export function roundPlateConstruction({ diameter, height }) {
+  const halfHeight = height / 2;
   return [
-    { color: FRAME_COLOR, positions, updatePositions },
-    ...radialConstructionAxes(radius, bottom, height / 2, [bottom, height / 2])
+    cubicPlateFrame(diameter, height),
+    ...radialConstructionAxes(diameter / 2, -halfHeight, halfHeight, [-halfHeight, halfHeight])
   ];
+}
+
+export function squarePlateConstruction({ side, height }) {
+  return [cubicPlateFrame(side, height)];
 }
 
 export function rectangularPlateConstruction({ depth, length, height }) {
