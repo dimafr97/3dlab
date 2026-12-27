@@ -8,14 +8,14 @@ function setDiameter(positions, offset, x, z) {
   positions[offset + 5] = z;
 }
 
-export function radialConstructionAxes(radius, bottom, top, capLevels, { cross = false, withAxis = true } = {}) {
-  const positions = withAxis ? [0, bottom, 0, 0, top, 0] : [];
+export function radialConstructionAxes(radius, bottom, top, capLevels) {
+  const positions = [0, bottom, 0, 0, top, 0];
   const firstDiameter = positions.length;
   const initialX = radius * Math.cos(INITIAL_ANGLE);
   const initialZ = radius * Math.sin(INITIAL_ANGLE);
   for (const y of capLevels) {
     positions.push(-initialX, y, -initialZ, initialX, y, initialZ);
-    if (cross) positions.push(initialZ, y, -initialX, -initialZ, y, initialX);
+    positions.push(initialZ, y, -initialX, -initialZ, y, initialX);
   }
 
   function updatePositions(positions, figureMatrix, camera) {
@@ -40,10 +40,9 @@ export function radialConstructionAxes(radius, bottom, top, capLevels, { cross =
     }
     if (x === previousX && z === previousZ) return false;
 
-    const stride = cross ? 12 : 6;
-    for (let offset = firstDiameter; offset < positions.length; offset += stride) {
+    for (let offset = firstDiameter; offset < positions.length; offset += 12) {
       setDiameter(positions, offset, x, z);
-      if (cross) setDiameter(positions, offset + 6, -z, x);
+      setDiameter(positions, offset + 6, -z, x);
     }
     return true;
   }

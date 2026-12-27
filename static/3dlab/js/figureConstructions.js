@@ -35,7 +35,7 @@ export function coneConstruction({ diameter, height }) {
   addDiagonals(positions, upper);
   return [
     { color: FRAME_COLOR, positions },
-    radialConstructionAxes(radius, bottom, top, [bottom], { cross: true })
+    radialConstructionAxes(radius, bottom, top, [bottom])
   ];
 }
 
@@ -43,7 +43,10 @@ export function roundPlateConstruction({ diameter, height }) {
   const radius = diameter / 2;
   const bottom = -height / 2;
   const top = bottom + diameter;
-  const positions = boxEdges(rectangle(radius, radius, bottom), rectangle(radius, radius, top));
+  const lower = rectangle(radius, radius, bottom);
+  const upper = rectangle(radius, radius, top);
+  const positions = boxEdges(lower, upper);
+  addDiagonals(positions, lower);
   const topIndices = [];
   for (let index = 1; index < positions.length; index += 3) {
     if (positions[index] === top) topIndices.push(index);
@@ -61,7 +64,7 @@ export function roundPlateConstruction({ diameter, height }) {
 
   return [
     { color: FRAME_COLOR, positions, updatePositions },
-    radialConstructionAxes(radius, bottom, height / 2, [bottom, height / 2], { withAxis: false })
+    radialConstructionAxes(radius, bottom, height / 2, [bottom, height / 2])
   ];
 }
 
