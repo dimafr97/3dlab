@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { cylinderConstruction } from "./cylinderConstruction.js";
+import { coneConstruction, rectangularPlateConstruction } from "./figureConstructions.js";
 
 function extrudeBase(shape, length) {
   // Center the extrusion and align its length with the mesh's local Y axis.
@@ -67,6 +68,7 @@ const FIGURES = {
   cone: {
     ...UNIFORM_SCALE,
     getDimensions: (diameter) => ({ diameter, height: diameter * 1.5 }),
+    createConstruction: coneConstruction,
     createGeometry: ({ diameter, height }) =>
       new THREE.ConeGeometry(diameter / 2, height, 64)
   },
@@ -114,6 +116,7 @@ const FIGURES = {
     ratioLabel: "Соотношение глубины торца к его высоте",
     yaw: Math.PI / 8,
     getDimensions: (depth, length, height) => ({ depth, length, height }),
+    createConstruction: rectangularPlateConstruction,
     createGeometry: ({ depth, length, height }) => new THREE.BoxGeometry(height, length, depth),
     scaleBase: (scale, factor) => scale.set(1, 1, factor)
   },
