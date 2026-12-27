@@ -2,12 +2,12 @@ import { radialConstructionAxes } from "./radialConstructionAxes.js";
 
 const FRAME_COLOR = 0x8888ff;
 
-function rectangle(halfWidth, halfDepth, y) {
+function rectangle(halfWidth, halfDepth, y, centerX = 0) {
   return [
-    [-halfWidth, y, -halfDepth],
-    [halfWidth, y, -halfDepth],
-    [halfWidth, y, halfDepth],
-    [-halfWidth, y, halfDepth]
+    [centerX - halfWidth, y, -halfDepth],
+    [centerX + halfWidth, y, -halfDepth],
+    [centerX + halfWidth, y, halfDepth],
+    [centerX - halfWidth, y, halfDepth]
   ];
 }
 
@@ -22,6 +22,41 @@ function boxEdges(lower, upper) {
 
 function addDiagonals(positions, corners) {
   positions.push(...corners[0], ...corners[2], ...corners[1], ...corners[3]);
+}
+
+function addBaseGuides(positions, corners, centerLines) {
+  addDiagonals(positions, corners);
+  if (centerLines) {
+    const [left, y, front] = corners[0];
+    const [right, , back] = corners[2];
+    const centerX = (left + right) / 2;
+    const centerZ = (front + back) / 2;
+    positions.push(left, y, centerZ, right, y, centerZ, centerX, y, front, centerX, y, back);
+  }
+}
+
+function triangularFrameCenter(side) {
+  // Place the triangle's straight side on the square's positive X edge.
+  return side * (Math.sqrt(3) / 6 - 0.5);
+}
+
+function prismFrame(side, length, centerX = 0) {
+  const halfSide = side / 2;
+  const lower = rectangle(halfSide, halfSide, -length / 2, centerX);
+  const upper = rectangle(halfSide, halfSide, length / 2, centerX);
+  const positions = boxEdges(lower, upper);
+  addBaseGuides(positions, lower, true);
+  addBaseGuides(positions, upper, true);
+  return [{ color: FRAME_COLOR, positions }];
+}
+
+export function triangularPrismConstruction({ side, length }) {
+  return prismFrame(side, length, triangularFrameCenter(side));
+}
+
+export function hexagonalPrismConstruction({ vertexDistance, length }) {
+  const acrossFlats = vertexDistance * Math.sqrt(3) / 2;
+  return prismFrame(acrossFlats, length);
 }
 
 export function coneConstruction({ diameter, height }) {
@@ -39,25 +74,25 @@ export function coneConstruction({ diameter, height }) {
   ];
 }
 
-function cubicPlateFrame(side, height, sectionAtPlateTop = false) {
+function cubicPlateFrame(side, height, { sectionAtPlateTop = false, centerX = 0, centerLines = false } = {}) {
   const halfSide = side / 2;
   const bottom = -height / 2;
   const top = bottom + side;
-  const lower = rectangle(halfSide, halfSide, bottom);
-  const upper = rectangle(halfSide, halfSide, top);
+  const lower = rectangle(halfSide, halfSide, bottom, centerX);
+  const upper = rectangle(halfSide, halfSide, top, centerX);
   const positions = boxEdges(lower, upper);
-  addDiagonals(positions, lower);
+  addBaseGuides(positions, lower, centerLines);
   if (!sectionAtPlateTop) addDiagonals(positions, upper);
   const topIndices = [];
   for (let index = 1; index < positions.length; index += 3) {
     if (positions[index] === top) topIndices.push(index);
   }
   if (sectionAtPlateTop) {
-    const section = rectangle(halfSide, halfSide, height / 2);
+    const section = rectangle(halfSide, halfSide, height / 2, centerX);
     section.forEach((corner, i) => {
       positions.push(...corner, ...section[(i + 1) % section.length]);
     });
-    addDiagonals(positions, section);
+    addBaseGuides(positions, section, centerLines);
   }
 
   function updatePositions(positions, figureMatrix) {
@@ -77,13 +112,23 @@ export function roundPlateConstruction({ diameter, height }) {
   const radius = diameter / 2;
   const halfHeight = height / 2;
   return [
-    cubicPlateFrame(diameter, height, true),
+    cubicPlateFrame(diameter, height, { sectionAtPlateTop: true }),
     ...radialConstructionAxes(radius, -halfHeight, halfHeight, [-halfHeight, halfHeight])
   ];
 }
 
 export function squarePlateConstruction({ side, height }) {
   return [cubicPlateFrame(side, height)];
+}
+
+export function triangularPlateConstruction({ side, length }) {
+  return [cubicPlateFrame(side, length, {
+    sectionAtPlateTop: true, centerX: triangularFrameCenter(side), centerLines: true
+  })];
+}
+
+export function hexagonalPlateConstruction({ acrossFlats, length }) {
+  return [cubicPlateFrame(acrossFlats, length, { sectionAtPlateTop: true, centerLines: true })];
 }
 
 export function rectangularPlateConstruction({ depth, length, height }) {
