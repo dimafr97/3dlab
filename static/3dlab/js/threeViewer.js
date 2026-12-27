@@ -316,23 +316,22 @@ function fitCameraToModel(root, fitScale = 1) {
   state.maxRadius = dist * 6.0;
 }
 
-function setupEndOrbit(root, { offset, radius }) {
-  const center = root.getWorldPosition(new THREE.Vector3());
-  const worldOffset = root.localToWorld(offset.clone()).sub(center);
-  const halfVerticalFov = THREE.MathUtils.degToRad(camera.fov / 2);
-  const halfHorizontalFov = Math.atan(Math.tan(halfVerticalFov) * camera.aspect);
-  const capFitDistance = 1.05 * radius / Math.sin(Math.min(halfVerticalFov, halfHorizontalFov));
-
-  state.minRadius = Math.max(state.minRadius, Math.min(capFitDistance, state.radius * 0.95));
+function setupEndOrbit(root, { offsets, radius }) {
+  if (radius) {
+    const halfVerticalFov = THREE.MathUtils.degToRad(camera.fov / 2);
+    const halfHorizontalFov = Math.atan(Math.tan(halfVerticalFov) * camera.aspect);
+    const capFitDistance = 1.05 * radius / Math.sin(Math.min(halfVerticalFov, halfHorizontalFov));
+    state.minRadius = Math.max(state.minRadius, Math.min(capFitDistance, state.radius * 0.95));
+  }
   endOrbit = {
     root,
-    localOffset: offset,
+    offsets,
+    selectedBase: null,
     rotation: root.quaternion.clone(),
-    center,
-    offset: worldOffset,
+    center: new THREE.Vector3(),
+    offset: new THREE.Vector3(),
     overviewRadius: state.radius,
-    goalRadius: state.radius,
-    side: 0
+    goalRadius: state.radius
   };
 }
 
@@ -349,7 +348,7 @@ function fitPerspectiveAfterRotation() {
     new THREE.Vector3().fromBufferAttribute(coordinates, index).applyMatrix4(toCamera)
   ));
   const cameraRotation = new THREE.Matrix3().setFromMatrix4(camera.matrixWorldInverse);
-  const targetShift = endOrbit ? endOrbit.offset.clone().applyMatrix3(cameraRotation).multiplyScalar(endOrbit.side) : null;
+  const targetShift = endOrbit ? endOrbit.offset.clone().applyMatrix3(cameraRotation) : null;
   const progress = endOrbit ? endOrbitProgress(state.radius) : 0;
   const viewport = renderer.domElement.getBoundingClientRect();
   const stage = renderer.domElement.parentElement.getBoundingClientRect();
@@ -552,21 +551,33 @@ function updateCameraPosition() {
   const y = r * Math.sin(state.rotX);
 
   if (endOrbit) {
-    const { root, localOffset, rotation, center, offset } = endOrbit;
+    const { root, offsets, rotation, center, offset } = endOrbit;
     root.getWorldPosition(center);
-    root.localToWorld(offset.copy(localOffset)).sub(center);
     if (!rotation.equals(root.quaternion)) {
       rotation.copy(root.quaternion);
-      endOrbit.side = 0;
+      endOrbit.selectedBase = null;
     }
     // Both zoom directions use the same distance-to-target mapping.
     const progress = endOrbitProgress(r);
     if (progress === 0) {
-      endOrbit.side = 0;
-    } else if (endOrbit.side === 0) {
-      endOrbit.side = x * offset.x + y * offset.y + z * offset.z < 0 ? -1 : 1;
+      endOrbit.selectedBase = null;
+      offset.set(0, 0, 0);
+    } else {
+      if (!endOrbit.selectedBase) {
+        // Keep the selected base until the figure turns or the camera returns to overview.
+        let closest = Infinity;
+        for (const base of offsets) {
+          root.localToWorld(offset.copy(base)).sub(center);
+          const distance = (x - offset.x) ** 2 + (y - offset.y) ** 2 + (z - offset.z) ** 2;
+          if (distance < closest) {
+            endOrbit.selectedBase = base;
+            closest = distance;
+          }
+        }
+      }
+      root.localToWorld(offset.copy(endOrbit.selectedBase)).sub(center);
     }
-    state.target.copy(center).addScaledVector(offset, progress * endOrbit.side);
+    state.target.copy(center).addScaledVector(offset, progress);
   }
 
   const useTarget = roomsFlatMode || endOrbit;

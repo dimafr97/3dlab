@@ -78,7 +78,7 @@ function createHiddenEdges(figure, depthTexture, resolution, viewportOrigin) {
 function createConstructionLines(specs) {
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
-  specs.forEach(({ color, positions, width = 1, updatePositions }, index) => {
+  specs.forEach(({ color, positions, width = 1, updatePositions, axialOffset }, index) => {
     const geometry = new LineSegmentsGeometry().setPositions(positions);
     const material = new LineMaterial({
       color,
@@ -89,7 +89,8 @@ function createConstructionLines(specs) {
       toneMapped: false
     });
     const lines = new LineSegments2(geometry, material);
-    lines.renderOrder = -3 + index;
+    lines.renderOrder = -5 + index;
+    lines.userData.axialOffset = axialOffset;
     if (updatePositions) {
       const buffer = geometry.getAttribute("instanceStart").data;
       buffer.setUsage(THREE.DynamicDrawUsage);
@@ -190,7 +191,13 @@ export function createOutlinePass(figure, construction) {
           const opacity = Math.min(1, hiddenEdgeOpacity / 0.3);
           constructionLines.matrix.copy(figure.matrixWorld);
           constructionLines.matrixWorldNeedsUpdate = true;
+          const model = figure.matrixWorld.elements;
+          const view = camera.matrixWorld.elements;
+          // Project local Y onto the camera's backward axis to order cap guides per view.
+          const axisDepth = view[8] * model[4] + view[9] * model[5] + view[10] * model[6];
           for (const line of constructionLines.children) {
+            const { axialOffset } = line.userData;
+            if (axialOffset !== undefined) line.renderOrder = -3 + Math.sign(axisDepth * axialOffset);
             line.material.resolution.copy(size);
             line.material.opacity = opacity;
             line.userData.updatePositions?.(figure.matrixWorld, camera);
