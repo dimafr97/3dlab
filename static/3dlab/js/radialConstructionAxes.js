@@ -8,8 +8,9 @@ function setDiameter(positions, offset, x, z) {
   positions[offset + 5] = z;
 }
 
-export function radialConstructionAxes(radius, bottom, top, capLevels, cross = false) {
-  const positions = [0, bottom, 0, 0, top, 0];
+export function radialConstructionAxes(radius, bottom, top, capLevels, { cross = false, withAxis = true } = {}) {
+  const positions = withAxis ? [0, bottom, 0, 0, top, 0] : [];
+  const firstDiameter = positions.length;
   const initialX = radius * Math.cos(INITIAL_ANGLE);
   const initialZ = radius * Math.sin(INITIAL_ANGLE);
   for (const y of capLevels) {
@@ -31,14 +32,16 @@ export function radialConstructionAxes(radius, bottom, top, capLevels, cross = f
     let x = Math.fround(depthZ * scale);
     let z = Math.fround(-depthX * scale);
     // Opposite vectors describe the same line. Keep the existing endpoint order.
-    if (x * positions[9] + z * positions[11] < 0) {
+    const previousX = positions[firstDiameter + 3];
+    const previousZ = positions[firstDiameter + 5];
+    if (x * previousX + z * previousZ < 0) {
       x = -x;
       z = -z;
     }
-    if (x === positions[9] && z === positions[11]) return false;
+    if (x === previousX && z === previousZ) return false;
 
     const stride = cross ? 12 : 6;
-    for (let offset = 6; offset < positions.length; offset += stride) {
+    for (let offset = firstDiameter; offset < positions.length; offset += stride) {
       setDiameter(positions, offset, x, z);
       if (cross) setDiameter(positions, offset + 6, -z, x);
     }

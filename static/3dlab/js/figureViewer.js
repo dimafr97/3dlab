@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { cylinderConstruction } from "./cylinderConstruction.js";
-import { coneConstruction, rectangularPlateConstruction } from "./figureConstructions.js";
+import { coneConstruction, rectangularPlateConstruction, roundPlateConstruction } from "./figureConstructions.js";
 
 function extrudeBase(shape, length) {
   // Center the extrusion and align its length with the mesh's local Y axis.
@@ -125,6 +125,7 @@ const FIGURES = {
     roll: 0,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
+    createConstruction: roundPlateConstruction,
     createGeometry: ({ diameter, height }) =>
       new THREE.CylinderGeometry(diameter / 2, diameter / 2, height, 64)
   },
