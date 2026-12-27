@@ -1,21 +1,11 @@
 const INITIAL_ANGLE = Math.PI / 8;
 const FACE_ON_SINE = 0.01;
 
-function setDiameter(positions, offset, x, z) {
-  positions[offset] = -x;
-  positions[offset + 2] = -z;
-  positions[offset + 3] = x;
-  positions[offset + 5] = z;
-}
-
-function diameterLines(radius, capLevels, { color, positions = [], perpendicular = false }) {
-  const firstDiameter = positions.length;
+function diameterLine(radius, level, axialOffset, { color, perpendicular = false }) {
   const angle = INITIAL_ANGLE + (perpendicular ? Math.PI / 2 : 0);
   const initialX = radius * Math.cos(angle);
   const initialZ = radius * Math.sin(angle);
-  for (const y of capLevels) {
-    positions.push(-initialX, y, -initialZ, initialX, y, initialZ);
-  }
+  const positions = [-initialX, level, -initialZ, initialX, level, initialZ];
 
   function updatePositions(positions, figureMatrix, camera) {
     const model = figureMatrix.elements;
@@ -31,26 +21,31 @@ function diameterLines(radius, capLevels, { color, positions = [], perpendicular
     let x = Math.fround((perpendicular ? depthX : depthZ) * scale);
     let z = Math.fround((perpendicular ? depthZ : -depthX) * scale);
     // Opposite vectors describe the same line. Keep the existing endpoint order.
-    const previousX = positions[firstDiameter + 3];
-    const previousZ = positions[firstDiameter + 5];
+    const previousX = positions[3];
+    const previousZ = positions[5];
     if (x * previousX + z * previousZ < 0) {
       x = -x;
       z = -z;
     }
     if (x === previousX && z === previousZ) return false;
 
-    for (let offset = firstDiameter; offset < positions.length; offset += 6) {
-      setDiameter(positions, offset, x, z);
-    }
+    positions[0] = -x;
+    positions[2] = -z;
+    positions[3] = x;
+    positions[5] = z;
     return true;
   }
 
-  return { color, width: 1.25, positions, updatePositions };
+  return { color, width: 1.25, positions, axialOffset, updatePositions };
 }
 
 export function radialConstructionAxes(radius, bottom, top, capLevels) {
+  const midpoint = (bottom + top) / 2;
   return [
-    diameterLines(radius, capLevels, { color: 0xdf1a84, positions: [0, bottom, 0, 0, top, 0] }),
-    diameterLines(radius, capLevels, { color: 0x78e0ac, perpendicular: true })
+    { color: 0xdf1a84, width: 1.25, positions: [0, bottom, 0, 0, top, 0], axialOffset: 0 },
+    ...capLevels.flatMap((level) => [
+      diameterLine(radius, level, level - midpoint, { color: 0xdf1a84 }),
+      diameterLine(radius, level, level - midpoint, { color: 0x78e0ac, perpendicular: true })
+    ])
   ];
 }
