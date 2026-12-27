@@ -39,7 +39,7 @@ export function coneConstruction({ diameter, height }) {
   ];
 }
 
-function cubicPlateFrame(side, height) {
+function cubicPlateFrame(side, height, sectionAtPlateTop = false) {
   const halfSide = side / 2;
   const bottom = -height / 2;
   const top = bottom + side;
@@ -47,10 +47,17 @@ function cubicPlateFrame(side, height) {
   const upper = rectangle(halfSide, halfSide, top);
   const positions = boxEdges(lower, upper);
   addDiagonals(positions, lower);
-  addDiagonals(positions, upper);
+  if (!sectionAtPlateTop) addDiagonals(positions, upper);
   const topIndices = [];
   for (let index = 1; index < positions.length; index += 3) {
     if (positions[index] === top) topIndices.push(index);
+  }
+  if (sectionAtPlateTop) {
+    const section = rectangle(halfSide, halfSide, height / 2);
+    section.forEach((corner, i) => {
+      positions.push(...corner, ...section[(i + 1) % section.length]);
+    });
+    addDiagonals(positions, section);
   }
 
   function updatePositions(positions, figureMatrix) {
@@ -67,10 +74,11 @@ function cubicPlateFrame(side, height) {
 }
 
 export function roundPlateConstruction({ diameter, height }) {
+  const radius = diameter / 2;
   const halfHeight = height / 2;
   return [
-    cubicPlateFrame(diameter, height),
-    ...radialConstructionAxes(diameter / 2, -halfHeight, halfHeight, [-halfHeight, halfHeight])
+    cubicPlateFrame(diameter, height, true),
+    ...radialConstructionAxes(radius, -halfHeight, halfHeight, [-halfHeight, halfHeight])
   ];
 }
 
