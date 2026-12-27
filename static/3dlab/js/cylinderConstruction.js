@@ -30,6 +30,6 @@ export function cylinderConstruction({ diameter, length }) {
 
   return [
     { color: 0x8888ff, positions: frame },
-    radialConstructionAxes(radius, -halfLength, halfLength, ends)
+    ...radialConstructionAxes(radius, -halfLength, halfLength, ends)
   ];
 }

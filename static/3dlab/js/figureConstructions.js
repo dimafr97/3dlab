@@ -35,7 +35,7 @@ export function coneConstruction({ diameter, height }) {
   addDiagonals(positions, upper);
   return [
     { color: FRAME_COLOR, positions },
-    radialConstructionAxes(radius, bottom, top, [bottom])
+    ...radialConstructionAxes(radius, bottom, top, [bottom])
   ];
 }
 
@@ -65,7 +65,7 @@ export function roundPlateConstruction({ diameter, height }) {
 
   return [
     { color: FRAME_COLOR, positions, updatePositions },
-    radialConstructionAxes(radius, bottom, height / 2, [bottom, height / 2])
+    ...radialConstructionAxes(radius, bottom, height / 2, [bottom, height / 2])
   ];
 }
 
