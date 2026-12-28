@@ -9,7 +9,7 @@ import { cachedFetch } from "./cache/cachedFetch.js";
 import { resolveAssetUrl } from "./assetUrl.js";
 import { createOutlinePass, OUTLINE_MASK_GLSL } from "./outlinePass.js";
 
-import { createFigureProjections } from "./figureProjections.js";
+import { createFigureProjections, getFigureOverviewDirection } from "./figureProjections.js";
 import { createFigureRotationGizmo } from "./figureRotationGizmo.js";
 import { MAX_OVERVIEW_ZOOM, measureFigureScale, zoomWithinRange } from "./figureZoom.js";
 
@@ -207,7 +207,7 @@ export function setFigureView(mode) {
 
 export function setModel(root, {
   outline = false, construction, baseCenters = [], fitScale = 1, splitLayoutScale,
-  cameraYaw = 0, canRotateWithGizmo = false
+  canRotateWithGizmo = false
 } = {}) {
   if (currentModel) {
     scene.remove(currentModel);
@@ -221,10 +221,11 @@ export function setModel(root, {
   figureProjections?.reset(outline ? root : null, { splitLayoutScale, canRotateWithGizmo });
 
   state.targetRotX = 0.10;
-  state.targetRotY = cameraYaw;
+  state.targetRotY = 0;
   if (canRotateWithGizmo) {
-    state.rotX = state.targetRotX;
-    state.rotY = state.targetRotY;
+    const direction = getFigureOverviewDirection(root);
+    state.rotX = state.targetRotX = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
+    state.rotY = state.targetRotY = Math.atan2(direction.x, direction.z);
   }
   state.target.set(0, 0, 0);
 
