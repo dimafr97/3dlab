@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { cylinderConstruction } from "./cylinderConstruction.js";
 import {
-  coneConstruction, hexagonalPlateConstruction, hexagonalPrismConstruction, pyramidConstruction,
-  rectangularPlateConstruction, roundPlateConstruction, squarePlateConstruction,
+  blockConstruction, coneConstruction, cubeConstruction, hexagonalPlateConstruction,
+  hexagonalPrismConstruction, pyramidConstruction, rectangularPlateConstruction, roundPlateConstruction, squarePlateConstruction,
   triangularPlateConstruction, triangularPrismConstruction
 } from "./figureConstructions.js";
 
@@ -50,11 +50,15 @@ function lowerBase({ height }) {
   return [new THREE.Vector3(0, -height / 2, 0)];
 }
 
+const PLATE_RATIOS = [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8];
+const PLATE_START = 1 / 8;
 const PLATE_SCALE = {
   length: 0.75,
-  ratioDenominators: [3 / 4, 1 / 2, 1 / 4, 1 / 6, 1 / 8],
+  ratioDenominators: PLATE_RATIOS,
   ratioLabels: ["3:4", "1:2", "1:4", "1:6", "1:8"],
-  initialDenominator: 3 / 4
+  initialDenominator: PLATE_START,
+  cameraYaw: -Math.PI / 2,
+  roll: 0
 };
 
 const UNIFORM_SCALE = {
@@ -68,7 +72,6 @@ const UNIFORM_SCALE = {
 const FIGURES = {
   cylinder: {
     length: 2,
-    fitBaseRadius: ({ diameter }) => diameter / 2,
     ratioDenominators: [6, 3, 2, 1.5, 1],
     initialDenominator: 2,
     ratioLabel: "Соотношение диаметра к длине",
@@ -89,6 +92,7 @@ const FIGURES = {
     ...UNIFORM_SCALE,
     getDimensions: (side) => ({ side }),
     getBaseCenters: null,
+    createConstruction: cubeConstruction,
     createGeometry: ({ side }) => new THREE.BoxGeometry(side, side, side)
   },
   parallelepiped: {
@@ -97,6 +101,7 @@ const FIGURES = {
     initialDenominator: 2,
     ratioLabel: "Соотношение ширины основания к длине",
     getDimensions: (width, length) => ({ width, height: width, length }),
+    createConstruction: blockConstruction,
     // The shared horizontal pose places local X vertically and local Z across the base.
     createGeometry: ({ width, height, length }) => new THREE.BoxGeometry(height, length, width)
   },
@@ -126,12 +131,13 @@ const FIGURES = {
     createGeometry: createHexagonalGeometry
   },
   rectangularPlate: {
+    ...PLATE_SCALE,
     length: 2,
     referenceSize: 1,
-    ratioDenominators: [8, 4, 2, 4 / 3],
-    ratioLabels: ["1:8", "1:4", "1:2", "3:4"],
-    initialDenominator: 2,
+    ratioDenominators: PLATE_RATIOS.map((ratio) => 1 / ratio),
+    initialDenominator: 1 / PLATE_START,
     ratioLabel: "Соотношение глубины торца к его высоте",
+    pitch: -Math.PI / 2,
     yaw: Math.PI / 8,
     getDimensions: (depth, length, height) => ({ depth, length, height }),
     createConstruction: rectangularPlateConstruction,
@@ -140,7 +146,6 @@ const FIGURES = {
   },
   roundPlate: {
     ...PLATE_SCALE,
-    roll: 0,
     ratioLabel: "Отношение высоты круглой пластины к высоте куба",
     getDimensions: (diameter, height) => ({ diameter, height }),
     getBaseCenters: ({ height }) => oppositeBases(height),
@@ -150,7 +155,6 @@ const FIGURES = {
   },
   squarePlate: {
     ...PLATE_SCALE,
-    roll: 0,
     ratioLabel: "Отношение высоты квадратной пластины к высоте куба",
     getDimensions: (side, height) => ({ side, height }),
     getBaseCenters: ({ height }) => oppositeBases(height),
@@ -182,7 +186,8 @@ export function createFigure(figureId) {
   const {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
     fitScale = 1,
-    getDimensions, createGeometry, createConstruction, fitBaseRadius, yaw = -Math.PI / 8, roll = -Math.PI / 2,
+    getDimensions, createGeometry, createConstruction,
+    pitch = 0, yaw = -Math.PI / 8, roll = -Math.PI / 2, cameraYaw = 0,
     getBaseCenters = ({ length }) => oppositeBases(length),
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
@@ -213,16 +218,15 @@ export function createFigure(figureId) {
   });
   const root = new THREE.Mesh(geometry, material);
 
-  // The mesh's local Y axis is its axial dimension. Upright figures keep it vertical.
-  root.rotation.set(0, yaw, roll);
+  // Apply yaw after the tilt, so a horizontal plate stays level at any starting yaw.
+  root.rotation.set(pitch, yaw + cameraYaw, roll, "YXZ");
 
   return {
     root,
+    cameraYaw,
     fitScale,
     splitLayoutScale,
-    endFocus: getBaseCenters
-      ? { offsets: getBaseCenters(dimensions), radius: fitBaseRadius?.(dimensions) }
-      : undefined,
+    baseCenters: getBaseCenters?.(dimensions) ?? [],
     construction: createConstruction?.(dimensions),
     presetLabels,
     ratioLabel,
