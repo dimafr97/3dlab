@@ -1,8 +1,5 @@
 import * as THREE from "three";
-
-function figureZoomMultiplier(delta) {
-  return Math.exp(delta * 0.4);
-}
+import { MAX_OVERVIEW_ZOOM, measureFigureScale, zoomWithinRange } from "./figureZoom.js";
 
 export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const wrapper = canvas.closest(".viewer-wrapper");
@@ -23,6 +20,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const secondCamera = axonCamera.clone();
 
   const canvasSize = new THREE.Vector2();
+  const zoomSize = new THREE.Vector3();
   const oldViewport = new THREE.Vector4();
   const oldScissor = new THREE.Vector4();
   let diameter = 1;
@@ -172,8 +170,9 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
 
   function zoom(delta) {
     const framing = framingByMode[mode];
-    if (!framing) return false;
-    framing.zoom = THREE.MathUtils.clamp(framing.zoom * figureZoomMultiplier(delta), 0.4, Math.max(8, framing.goalZoom ?? 0));
+    if (!root || !framing) return false;
+    const scale = measureFigureScale(root, zoomSize);
+    framing.zoom = zoomWithinRange(framing.zoom, delta, 0.4 * scale, MAX_OVERVIEW_ZOOM * scale);
     if (mode === "axonometry") framing.goalZoom = framing.zoom;
     return true;
   }

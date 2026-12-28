@@ -26,6 +26,31 @@ function addDiagonals(positions, corners) {
   positions.push(...corners[0], ...corners[2], ...corners[1], ...corners[3]);
 }
 
+function endFaceDiagonals(lower, upper) {
+  const positions = [];
+  addDiagonals(positions, lower);
+  addDiagonals(positions, upper);
+  return positions;
+}
+
+export function cubeConstruction({ side }) {
+  const half = side / 2;
+  const lower = rectangle(half, half, -half);
+  const upper = rectangle(half, half, half);
+  const positions = endFaceDiagonals(lower, upper);
+  lower.forEach((corner, index) => {
+    const next = (index + 1) % lower.length;
+    addDiagonals(positions, [corner, lower[next], upper[next], upper[index]]);
+  });
+  return [{ color: FRAME_COLOR, positions }];
+}
+
+export function blockConstruction({ width, height, length }) {
+  const lower = rectangle(height / 2, width / 2, -length / 2);
+  const upper = rectangle(height / 2, width / 2, length / 2);
+  return [{ color: FRAME_COLOR, positions: endFaceDiagonals(lower, upper) }];
+}
+
 function centerGuides(side, length, { color, centerX = 0, halfSpan = side / 2 }) {
   const halfSide = side / 2;
   const positions = [-length / 2, length / 2].flatMap((y) => [
@@ -52,17 +77,31 @@ function squareBoxWithDiagonals(side, length, centerX = 0) {
 
 export function triangularPrismConstruction({ side, length }) {
   const centerX = triangularFrameCenter(side);
+  const halfSide = side / 2;
+  const positions = [-length / 2, length / 2].flatMap((y) => [
+    centerX - halfSide, y, 0, centerX + halfSide, y, 0
+  ]);
   return [
     squareBoxWithDiagonals(side, length, centerX),
-    centerGuides(side, length, { color: TRIANGLE_GUIDE_COLOR, centerX })
+    { color: TRIANGLE_GUIDE_COLOR, positions }
   ];
 }
 
 export function hexagonalPrismConstruction({ vertexDistance, length }) {
-  const acrossFlats = vertexDistance * Math.sqrt(3) / 2;
+  const radius = vertexDistance / 2;
+  const halfAcrossFlats = radius * Math.sqrt(3) / 2;
+  const frame = squareBoxWithDiagonals(2 * halfAcrossFlats, length);
+  const positions = [];
+  for (const y of [-length / 2, length / 2]) {
+    frame.positions.push(-halfAcrossFlats, y, 0, halfAcrossFlats, y, 0);
+    positions.push(0, y, -radius, 0, y, radius);
+    for (const z of [-radius / 2, radius / 2]) {
+      positions.push(-halfAcrossFlats, y, z, halfAcrossFlats, y, z);
+    }
+  }
   return [
-    squareBoxWithDiagonals(acrossFlats, length),
-    centerGuides(acrossFlats, length, { color: HEXAGON_GUIDE_COLOR, halfSpan: vertexDistance / 2 })
+    frame,
+    { color: HEXAGON_GUIDE_COLOR, positions }
   ];
 }
 
