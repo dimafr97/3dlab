@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { cylinderConstruction } from "./cylinderConstruction.js";
 import {
-  coneConstruction, hexagonalPlateConstruction, hexagonalPrismConstruction,
+  coneConstruction, hexagonalPlateConstruction, hexagonalPrismConstruction, pyramidConstruction,
   rectangularPlateConstruction, roundPlateConstruction, squarePlateConstruction,
   triangularPlateConstruction, triangularPrismConstruction
 } from "./figureConstructions.js";
@@ -113,6 +113,7 @@ const FIGURES = {
     ...UNIFORM_SCALE,
     getDimensions: (side) => ({ side, height: side * 1.5 }),
     getBaseCenters: lowerBase,
+    createConstruction: pyramidConstruction,
     createGeometry: createPyramidGeometry
   },
   hexagonalPrism: {
