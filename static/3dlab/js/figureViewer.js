@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { cylinderConstruction } from "./cylinderConstruction.js";
 import {
-  coneConstruction, rectangularPlateConstruction, roundPlateConstruction, squarePlateConstruction
+  coneConstruction, hexagonalPlateConstruction, hexagonalPrismConstruction, pyramidConstruction,
+  rectangularPlateConstruction, roundPlateConstruction, squarePlateConstruction,
+  triangularPlateConstruction, triangularPrismConstruction
 } from "./figureConstructions.js";
 
 function extrudeBase(shape, length) {
@@ -104,12 +106,14 @@ const FIGURES = {
     initialDenominator: 2,
     ratioLabel: "Соотношение стороны основания к длине",
     getDimensions: (side, length) => ({ side, length }),
+    createConstruction: triangularPrismConstruction,
     createGeometry: createTriangularGeometry
   },
   pyramid: {
     ...UNIFORM_SCALE,
     getDimensions: (side) => ({ side, height: side * 1.5 }),
     getBaseCenters: lowerBase,
+    createConstruction: pyramidConstruction,
     createGeometry: createPyramidGeometry
   },
   hexagonalPrism: {
@@ -118,6 +122,7 @@ const FIGURES = {
     initialDenominator: 2,
     ratioLabel: "Соотношение расстояния между противоположными вершинами основания к длине",
     getDimensions: (vertexDistance, length) => ({ vertexDistance, length }),
+    createConstruction: hexagonalPrismConstruction,
     createGeometry: createHexagonalGeometry
   },
   rectangularPlate: {
@@ -157,6 +162,7 @@ const FIGURES = {
     yaw: -3 * Math.PI / 8,
     ratioLabel: "Отношение толщины треугольной пластины к стороне куба",
     getDimensions: (side, length) => ({ side, length }),
+    createConstruction: triangularPlateConstruction,
     createGeometry: createTriangularGeometry
   },
   hexagonalPlate: {
@@ -164,6 +170,7 @@ const FIGURES = {
     yaw: -3 * Math.PI / 8,
     ratioLabel: "Отношение толщины шестигранной пластины к стороне куба",
     getDimensions: (acrossFlats, length) => ({ acrossFlats, length }),
+    createConstruction: hexagonalPlateConstruction,
     createGeometry: ({ acrossFlats, length }) =>
       createHexagonalGeometry({ vertexDistance: 2 * acrossFlats / Math.sqrt(3), length })
   }
