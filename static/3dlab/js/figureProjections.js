@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { MAX_OVERVIEW_ZOOM, measureFigureScale, zoomWithinRange } from "./figureZoom.js";
 
+export function getFigureOverviewDirection(root) {
+  return new THREE.Vector3(-1, 1, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y);
+}
+
 export function createFigureProjections(canvas, onViewportChange, gizmo) {
   const wrapper = canvas.closest(".viewer-wrapper");
   const toolbar = wrapper.querySelector(".viewer-toolbar");
@@ -143,7 +147,7 @@ export function createFigureProjections(canvas, onViewportChange, gizmo) {
 
     if (root) {
       diameter = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()).radius * 2;
-      pointCamera(axonCamera, new THREE.Vector3(-1, 1, 1).applyAxisAngle(up, root.rotation.y));
+      pointCamera(axonCamera, getFigureOverviewDirection(root));
       const axis = up.clone().applyQuaternion(root.quaternion);
       const side = Math.abs(axis.dot(up)) < 0.1
         ? axis.cross(up)

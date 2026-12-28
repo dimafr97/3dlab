@@ -57,7 +57,7 @@ const PLATE_SCALE = {
   ratioDenominators: PLATE_RATIOS,
   ratioLabels: ["3:4", "1:2", "1:4", "1:6", "1:8"],
   initialDenominator: PLATE_START,
-  cameraYaw: -Math.PI / 2,
+  yawOffset: -Math.PI / 2,
   roll: 0
 };
 
@@ -187,7 +187,7 @@ export function createFigure(figureId) {
     length, referenceSize = length, ratioDenominators, ratioLabels, initialDenominator, ratioLabel, scaleFactors,
     fitScale = 1,
     getDimensions, createGeometry, createConstruction,
-    pitch = 0, yaw = -Math.PI / 8, roll = -Math.PI / 2, cameraYaw = 0,
+    pitch = 0, yaw = -Math.PI / 8, roll = -Math.PI / 2, yawOffset = 0,
     getBaseCenters = ({ length }) => oppositeBases(length),
     scaleBase = (scale, factor) => scale.set(factor, 1, factor)
   } = FIGURES[figureId];
@@ -219,11 +219,10 @@ export function createFigure(figureId) {
   const root = new THREE.Mesh(geometry, material);
 
   // Apply yaw after the tilt, so a horizontal plate stays level at any starting yaw.
-  root.rotation.set(pitch, yaw + cameraYaw, roll, "YXZ");
+  root.rotation.set(pitch, yaw + yawOffset, roll, "YXZ");
 
   return {
     root,
-    cameraYaw,
     fitScale,
     splitLayoutScale,
     baseCenters: getBaseCenters?.(dimensions) ?? [],
