@@ -82,7 +82,7 @@ function createConstructionLines(specs) {
     const geometry = new LineSegmentsGeometry().setPositions(positions);
     const material = new LineMaterial({
       color,
-      linewidth: width,
+      linewidth: width * 1.3,
       transparent: true,
       depthTest: false,
       depthWrite: false,
