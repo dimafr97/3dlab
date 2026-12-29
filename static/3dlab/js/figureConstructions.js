@@ -51,13 +51,12 @@ export function blockConstruction({ width, height, length }) {
   return [{ color: FRAME_COLOR, positions: endFaceDiagonals(lower, upper) }];
 }
 
-function centerGuides(side, length, { color, centerX = 0, halfSpan = side / 2 }) {
+function triangularGuides(side, length, centerX) {
   const halfSide = side / 2;
   const positions = [-length / 2, length / 2].flatMap((y) => [
-    centerX - halfSide, y, 0, centerX + halfSide, y, 0,
-    centerX, y, -halfSpan, centerX, y, halfSpan
+    centerX - halfSide, y, 0, centerX + halfSide, y, 0
   ]);
-  return { color, positions };
+  return { color: TRIANGLE_GUIDE_COLOR, positions };
 }
 
 function triangularFrameCenter(side) {
@@ -77,20 +76,14 @@ function squareBoxWithDiagonals(side, length, centerX = 0) {
 
 export function triangularPrismConstruction({ side, length }) {
   const centerX = triangularFrameCenter(side);
-  const halfSide = side / 2;
-  const positions = [-length / 2, length / 2].flatMap((y) => [
-    centerX - halfSide, y, 0, centerX + halfSide, y, 0
-  ]);
   return [
     squareBoxWithDiagonals(side, length, centerX),
-    { color: TRIANGLE_GUIDE_COLOR, positions }
+    triangularGuides(side, length, centerX)
   ];
 }
 
-export function hexagonalPrismConstruction({ vertexDistance, length }) {
-  const radius = vertexDistance / 2;
-  const halfAcrossFlats = radius * Math.sqrt(3) / 2;
-  const frame = squareBoxWithDiagonals(2 * halfAcrossFlats, length);
+function withHexagonalGuides(frame, acrossFlats, radius, length) {
+  const halfAcrossFlats = acrossFlats / 2;
   const positions = [];
   for (const y of [-length / 2, length / 2]) {
     frame.positions.push(-halfAcrossFlats, y, 0, halfAcrossFlats, y, 0);
@@ -103,6 +96,12 @@ export function hexagonalPrismConstruction({ vertexDistance, length }) {
     frame,
     { color: HEXAGON_GUIDE_COLOR, positions }
   ];
+}
+
+export function hexagonalPrismConstruction({ vertexDistance, length }) {
+  const radius = vertexDistance / 2;
+  const acrossFlats = radius * Math.sqrt(3);
+  return withHexagonalGuides(squareBoxWithDiagonals(acrossFlats, length), acrossFlats, radius, length);
 }
 
 export function coneConstruction({ diameter, height }) {
@@ -173,15 +172,15 @@ export function triangularPlateConstruction({ side, length }) {
   const centerX = triangularFrameCenter(side);
   return [
     cubicPlateFrame(side, length, { sectionAtPlateTop: true, centerX }),
-    centerGuides(side, length, { color: TRIANGLE_GUIDE_COLOR, centerX })
+    triangularGuides(side, length, centerX)
   ];
 }
 
 export function hexagonalPlateConstruction({ acrossFlats, length }) {
-  return [
+  return withHexagonalGuides(
     cubicPlateFrame(acrossFlats, length, { sectionAtPlateTop: true }),
-    centerGuides(acrossFlats, length, { color: HEXAGON_GUIDE_COLOR, halfSpan: acrossFlats / Math.sqrt(3) })
-  ];
+    acrossFlats, acrossFlats / Math.sqrt(3), length
+  );
 }
 
 export function rectangularPlateConstruction({ depth, length, height }) {
