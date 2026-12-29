@@ -22,6 +22,7 @@ const SECTION_FLAGS = {
   rooms: false
 };
 const DEMO_HIDE_EMPTY_BRANCHES = true;
+const CHAT_INFO_ADMIN_ID = "495983737";
 // ✅ Главное меню (как галерея, но карточки-разделы)
 const MAIN_MENU = [
   SECTION_FLAGS.arch && {
@@ -113,7 +114,7 @@ window.TG_INIT_DATA = "";
 // Показывает красивый экран "Доступ ограничен"
 function showLockScreen(message) {
   document.body.innerHTML = `
-    <div style="
+    <div id="telegram-access-screen" style="
       display:flex;
       align-items:center;
       justify-content:center;
@@ -129,6 +130,12 @@ function showLockScreen(message) {
       <p style="opacity:0.8;max-width:360px;">${message}</p>
     </div>
   `;
+  const chatInstance = window.TG_CHAT_INSTANCE;
+  if (String(window.TG_USER?.id) === CHAT_INFO_ADMIN_ID && chatInstance) {
+    const info = document.createElement("p");
+    info.textContent = `chat_instance: ${chatInstance}`;
+    document.getElementById("telegram-access-screen").append(info);
+  }
 }
 
 // Проверяем, можно ли запускать приложение
