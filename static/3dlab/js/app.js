@@ -112,7 +112,7 @@ window.TG_INIT_DATA = "";
    ============================================================ */
 
 // Показывает красивый экран "Доступ ограничен"
-function showLockScreen(message) {
+function showLockScreen(message = "Доступ только для участников группы.") {
   document.body.innerHTML = `
     <div id="telegram-access-screen" style="
       display:flex;
@@ -127,7 +127,7 @@ function showLockScreen(message) {
       text-align:center;
     ">
       <h1 style="font-size:22px;margin-bottom:12px;">Доступ ограничен</h1>
-      <p style="opacity:0.8;max-width:360px;">${message}</p>
+      <p style="opacity:0.8;max-width:360px;white-space:pre-line;">${message}</p>
     </div>
   `;
   const chatInstance = window.TG_CHAT_INSTANCE;
@@ -153,9 +153,7 @@ function checkAccess() {
   const tg = window.Telegram?.WebApp;
 
   if (!tg) {
-    showLockScreen(
-      `Доступ только для участников группы.`
-    );
+    showLockScreen();
 
     return false;
   }
@@ -186,9 +184,16 @@ function checkAccess() {
   // ==========================================
   // 5. Всё остальное — закрываем
   // ==========================================
-  showLockScreen(
-    `Доступ только для участников группы.`
-  );
+  // The SDK also exists on the website, where there is no Telegram launch context.
+  const launchedFromTelegram = tg.initData || (tg.platform && tg.platform !== "unknown");
+  if (launchedFromTelegram) {
+    showLockScreen(
+      "Мини-приложение работает только в официальных клиентах Telegram и при запуске из закрытой группы, где у вас есть доступ.\n" +
+      "Откройте его через официальное приложение Telegram или официальную веб-версию Telegram."
+    );
+  } else {
+    showLockScreen();
+  }
 
   return false;
 }
