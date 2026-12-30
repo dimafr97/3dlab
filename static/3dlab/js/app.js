@@ -22,7 +22,7 @@ const SECTION_FLAGS = {
   rooms: false
 };
 const DEMO_HIDE_EMPTY_BRANCHES = true;
-const CHAT_INFO_ADMIN_ID = "495983737";
+const TELEGRAM_ADMIN_ID = "495983737";
 // ✅ Главное меню (как галерея, но карточки-разделы)
 const MAIN_MENU = [
   SECTION_FLAGS.arch && {
@@ -131,7 +131,7 @@ function showLockScreen(message = "Доступ только для участн
     </div>
   `;
   const chatInstance = window.TG_CHAT_INSTANCE;
-  if (String(window.TG_USER?.id) === CHAT_INFO_ADMIN_ID && chatInstance) {
+  if (String(window.TG_USER?.id) === TELEGRAM_ADMIN_ID && chatInstance) {
     const info = document.createElement("p");
     info.textContent = `chat_instance: ${chatInstance}`;
     document.getElementById("telegram-access-screen").append(info);
@@ -229,7 +229,7 @@ function hasDemoCardAccess(card) {
 }
 
 /* ============================================================
-   1. Водяной знак (использует ID из LAB_USER или TG_USER)
+   1. Водяной знак
    ============================================================ */
 
 (function () {
@@ -240,15 +240,15 @@ function hasDemoCardAccess(card) {
 
   let raf = null;
 
-  const getWatermarkId = () => {
+  const getWatermarkLabel = () => {
     if (window.LAB_USER?.id) return String(window.LAB_USER.id);
-    if (window.TG_USER?.id) return String(window.TG_USER.id);
-    return "";
+    const telegramId = String(window.TG_USER?.id || "");
+    return telegramId === TELEGRAM_ADMIN_ID ? "Администратор" : telegramId;
   };
 
   const rebuild = () => {
-    const id = getWatermarkId();
-    if (!id) return;
+    const label = getWatermarkLabel();
+    if (!label) return;
 
     if (raf) cancelAnimationFrame(raf);
 
@@ -265,7 +265,7 @@ function hasDemoCardAccess(card) {
       let html = "";
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
-          html += `<span style="left:${offsetX + x * step}px; top:${offsetY + y * step}px">${id}</span>`;
+          html += `<span style="left:${offsetX + x * step}px; top:${offsetY + y * step}px">${label}</span>`;
         }
       }
 
