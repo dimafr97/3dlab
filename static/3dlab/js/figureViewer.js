@@ -214,6 +214,9 @@ export function createFigure(figureId) {
     color: 0xffffff,
     metalness: 0,
     roughness: 1,
+    opacity: 0.5,
+    transparent: true,
+    depthWrite: false,
     side: THREE.DoubleSide
   });
   const root = new THREE.Mesh(geometry, material);
